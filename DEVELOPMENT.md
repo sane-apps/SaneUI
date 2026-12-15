@@ -189,7 +189,6 @@ SaneUI is currently used by:
 
 | App | Import Location |
 |-----|-----------------|
-| SaneBar | `Package.swift` |
 | SaneClick | `project.yml` generated package dependency |
 | SaneClip | `project.yml` generated package dependency |
 | SaneHosts | `project.yml` generated package dependency |

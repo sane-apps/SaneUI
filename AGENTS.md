@@ -8,7 +8,7 @@ Philosophy: `~/SaneApps/meta/Brand/NORTH_STAR.md`
 
 SaneUI is a Swift package plus a catalog app. It is the shared source of truth for settings chrome, About panes, license surfaces, updater rows, colors, and button styling across the SaneApps apps that ship shared UI.
 
-Used by: SaneClick, SaneClip, SaneHosts, SaneSales, SaneVideo, and SaneBar (retired product, still a code consumer).
+Used by: SaneClick, SaneClip, SaneHosts, SaneSales, SaneSync and SaneVideo.
 
 - Brand guidelines: `~/SaneApps/meta/Brand/SaneApps-Brand-Guidelines.md`
 - Hooks/tooling: `~/SaneApps/infra/SaneProcess/`

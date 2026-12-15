@@ -128,7 +128,6 @@ Image(systemName: SaneIcons.settings)   // gear
 
 ## Apps Using SaneUI
 
-- **SaneBar**
 - **SaneClick**
 - **SaneClip**
 - **SaneHosts**

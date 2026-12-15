@@ -6,7 +6,7 @@ Thanks for your interest in contributing to SaneUI, the shared UI component libr
 
 ## What is SaneUI?
 
-SaneUI is a Swift Package containing shared UI components, styles, and brand assets used across all Sane Apps (SaneBar, SaneClip, SaneVideo, SaneSync, SaneHosts).
+SaneUI is a Swift Package containing shared UI components, styles, and brand assets used across the Sane Apps Mac apps (SaneClick, SaneClip, SaneHosts, SaneSales, SaneSync, SaneVideo).
 
 **Part of the Sane Apps family** - See [saneapps.com](https://saneapps.com)
 
