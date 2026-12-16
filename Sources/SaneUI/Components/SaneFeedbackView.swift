@@ -6,7 +6,7 @@ import SwiftUI
 enum SaneFeedbackCopy {
     static let title = "Report an Issue"
     static let subtitle = "Describe the problem. Diagnostics are copied for GitHub, and selected media is prepared in a local folder."
-    static let privacyLine = "Nothing is sent automatically. GitHub issues are public, so use email for sensitive logs or media."
+    static let privacyLine = "Nothing is sent automatically. GitHub issues are public. Email sensitive reports to hi@saneapps.com."
     static let mediaInstruction = "After GitHub opens, drag prepared files into the issue. For large videos, paste a file-sharing link."
 }
 

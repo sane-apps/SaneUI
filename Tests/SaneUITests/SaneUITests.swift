@@ -2629,7 +2629,7 @@ struct SaneFeedbackCopyTests {
     func privacyLineMatchesSharedStandard() {
         #expect(SaneFeedbackCopy.privacyLine.contains("Nothing is sent automatically"))
         #expect(SaneFeedbackCopy.privacyLine.contains("GitHub issues are public"))
-        #expect(SaneFeedbackCopy.privacyLine.contains("email for sensitive logs or media"))
+        #expect(SaneFeedbackCopy.privacyLine.contains("hi@saneapps.com"))
     }
 
     @Test("Feedback copy says media is prepared locally, not auto-uploaded")
