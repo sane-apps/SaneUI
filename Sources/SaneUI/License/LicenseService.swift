@@ -142,7 +142,13 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
 
     // MARK: - Public State
 
-    public private(set) var isLicensed: Bool = false
+    // A dismissed alert or cancelled restore must not start another purchase.
+    private var awaitingStoreApproval = false
+    public private(set) var isLicensed: Bool = false {
+        didSet {
+            if isLicensed { awaitingStoreApproval = false }
+        }
+    }
     public private(set) var licenseEmail: String?
     public private(set) var isValidating: Bool = false
     public private(set) var isPurchasing: Bool = false
@@ -852,7 +858,11 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
         }
 
         #if canImport(StoreKit)
-            guard !isPurchasing, !isLicensed, purchaseError != Self.pendingApproval else { return }
+            guard !isPurchasing, !isLicensed else { return }
+            guard !awaitingStoreApproval else {
+                purchaseError = Self.pendingApproval
+                return
+            }
             isPurchasing = true
             defer { isPurchasing = false }
             purchaseError = nil
@@ -897,6 +907,8 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
                     validationError = nil
                     logger.info("App Store purchase completed for \(productID)")
                 case .pending:
+                    guard !isLicensed else { return }
+                    awaitingStoreApproval = true
                     purchaseError = Self.pendingApproval
                 case .userCancelled:
                     break
@@ -923,7 +935,10 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
         #if canImport(StoreKit)
             guard !isPurchasing else { return }
             isPurchasing = true
-            defer { isPurchasing = false }
+            defer {
+                isPurchasing = false
+                if awaitingStoreApproval, !isLicensed { purchaseError = Self.pendingApproval }
+            }
             purchaseError = nil
             do {
                 try await syncAppStore()

@@ -1177,6 +1177,13 @@ struct SaneLicenseServiceTests {
         #expect(service.purchaseError == LicenseService.pendingApproval)
         await service.purchasePro()
         #expect(attempts == 3)
+        service.syncAppStore = { throw CancellationError() }
+        await service.restorePurchases()
+        #expect(service.purchaseError == LicenseService.pendingApproval)
+        service.purchaseError = nil // dismissing a message must not authorize another payment
+        await service.purchasePro()
+        #expect(service.purchaseError == LicenseService.pendingApproval)
+        #expect(attempts == 3)
         #expect(!service.isLicensed)
         #expect(!service.isPurchasing)
     }
