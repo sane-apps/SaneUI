@@ -735,9 +735,9 @@ public struct WelcomeGateView: View {
     private var setupCoreFeatures: [(icon: String, text: String)] {
         if appName.lowercased() == "saneclip" {
             return [
-                ("doc.on.doc", "Every copy is saved to your clipboard history."),
+                ("doc.on.doc", "Search saved copies in your clipboard history."),
                 ("magnifyingglass", "Search by content, source app, or date."),
-                ("keyboard", "Use hotkeys: Cmd+Shift+V opens history, Cmd+Control+1-9 pastes fast."),
+                ("keyboard", "Open history from the menu bar or press Control+Shift+Command+Y by default."),
                 ("cursorarrow.motionlines", "Choose where history opens: menu bar icon or mouse cursor."),
                 ("app.fill", "Source-app labels and colors help you scan quickly."),
                 ("iphone", "Use the iPhone companion with iCloud sync.")
