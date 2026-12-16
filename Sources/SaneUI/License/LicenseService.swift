@@ -831,6 +831,8 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
 
         func storefrontChanged() async {
             guard case let .appStore(id) = purchaseBackend else { return }
+            awaitingStoreApproval = false
+            if purchaseError == Self.pendingApproval { purchaseError = nil }
             appStoreDisplayPrice = nil
             _ = await refreshOffer(productID: id)
         }
@@ -937,7 +939,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
             isPurchasing = true
             defer {
                 isPurchasing = false
-                if awaitingStoreApproval, !isLicensed { purchaseError = Self.pendingApproval }
+                if awaitingStoreApproval, !isLicensed, purchaseError == nil { purchaseError = Self.pendingApproval }
             }
             purchaseError = nil
             do {
@@ -948,7 +950,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
                     isLicensed = true
                     purchaseError = nil
                     validationError = nil
-                } else if !isLicensed {
+                } else if !isLicensed, !awaitingStoreApproval {
                     purchaseError = "No prior purchase was found for this Apple ID."
                 }
             } catch {

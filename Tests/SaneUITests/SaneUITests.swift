@@ -1184,6 +1184,15 @@ struct SaneLicenseServiceTests {
         await service.purchasePro()
         #expect(service.purchaseError == LicenseService.pendingApproval)
         #expect(attempts == 3)
+        service.syncAppStore = { throw StoreKitError.unknown }
+        await service.restorePurchases()
+        #expect(service.purchaseError == "Restore failed. Please try again.")
+        await service.purchasePro()
+        #expect(attempts == 3)
+        await service.storefrontChanged()
+        #expect(service.purchaseError == nil)
+        await service.purchasePro()
+        #expect(attempts == 4)
         #expect(!service.isLicensed)
         #expect(!service.isPurchasing)
     }
