@@ -1,6 +1,7 @@
 import Foundation
 @testable import SaneUI
 import Security
+import StoreKit
 import SwiftUI
 import Testing
 #if canImport(AppKit)
@@ -1046,16 +1047,138 @@ struct SaneLicenseServiceTests {
         #expect(service.displayPriceLabel == "$14.99")
     }
 
-    @Test("SaneClick App Store fallback price matches the one-time unlock")
+    @Test("The App Store never shows a hardcoded US price while loading")
     @MainActor
-    func saneClickAppStoreFallbackPriceMatchesUnlock() {
+    func appStoreDoesNotGuessStorefrontPrice() {
         let service = LicenseService(
             appName: "SaneClick",
             purchaseBackend: .appStore(productID: "com.saneclick.app.pro.actions.v4"),
             keychain: MockKeychainService()
         )
 
+        #expect(service.displayPriceLabel == "See price")
+    }
+
+    @Test("Checkout refreshes the localized offer and requires a new tap when the quote changed")
+    @MainActor
+    func appStoreQuoteChange() async {
+        let service = LicenseService(appName: "SaneClick", purchaseBackend: .appStore(productID: "sku"), keychain: MockKeychainService())
+        service.applyDemoState(isLicensed: false, appStoreDisplayPrice: "$9.99")
+        var purchases = 0
+        service.loadStoreOffer = { id in
+            #expect(id == "sku")
+            return .init(displayPrice: "$12.99") {
+                purchases += 1
+                return .userCancelled
+            }
+        }
+        await service.purchasePro()
+        #expect(purchases == 0)
+        #expect(service.displayPriceLabel == "$12.99")
+        #expect(service.purchaseError?.contains("$12.99") == true)
+        await service.purchasePro()
+        #expect(purchases == 1)
+        #expect(service.purchaseError == nil)
+        #expect(!service.isPurchasing)
+        #expect(!service.isLicensed)
+    }
+
+    @Test("Invalidating a storefront removes stale prices even if the new product is unavailable")
+    @MainActor
+    func appStoreQuoteUnavailable() async {
+        let service = LicenseService(appName: "SaneClip", purchaseBackend: .appStore(productID: "sku"), keychain: MockKeychainService())
+        service.applyDemoState(isLicensed: false, appStoreDisplayPrice: "$14.99")
+        service.loadStoreOffer = { _ in nil }
+        await service.storefrontChanged()
+        #expect(service.appStoreDisplayPrice == nil)
+        #expect(service.purchaseError != nil)
+        await service.purchasePro()
+        #expect(!service.isPurchasing)
+        #expect(!service.isLicensed)
+        service.loadStoreOffer = { _ in .init(displayPrice: "19,99 €") { .userCancelled } }
+        await service.preloadAppStoreProduct()
+        #expect(service.displayPriceLabel == "19,99 €")
+        #expect(service.purchaseError == nil)
+    }
+
+    @Test("An old storefront response cannot overwrite a newer localized quote")
+    @MainActor
+    func appStoreOutOfOrderPricing() async {
+        let service = LicenseService(appName: "SaneClip", purchaseBackend: .appStore(productID: "sku"), keychain: MockKeychainService())
+        service.loadStoreOffer = { [weak service] _ in
+            service?.loadStoreOffer = { _ in .init(displayPrice: "$19.99") { .userCancelled } }
+            await service?.storefrontChanged()
+            return .init(displayPrice: "$14.99") { .userCancelled }
+        }
+        await service.preloadAppStoreProduct()
+        #expect(service.appStoreDisplayPrice == "$19.99")
+    }
+
+    @Test("A storefront change during a payment sheet requests a new quote and never auto-retries")
+    @MainActor
+    func appStoreSignInDuringPurchase() async {
+        let service = LicenseService(appName: "SaneClick", purchaseBackend: .appStore(productID: "sku"), keychain: MockKeychainService())
+        var calls = 0
+        service.loadStoreOffer = { _ in
+            .init(displayPrice: calls == 0 ? "$9.99" : "$12.99") {
+                calls += 1
+                throw LicenseService.StoreOfferError.storefrontChanged
+            }
+        }
+        await service.purchasePro()
+        #expect(calls == 0)
         #expect(service.displayPriceLabel == "$9.99")
+        await service.purchasePro()
+        #expect(calls == 1)
+        #expect(service.displayPriceLabel == "$12.99")
+        #expect(service.purchaseError?.contains("region changed") == true)
+        #expect(!service.isPurchasing)
+        #expect(!service.isLicensed)
+    }
+
+    @Test("A failed restore can retry without starting a purchase, and cancelling leaves the license intact")
+    @MainActor
+    func appStoreRestoreRecovery() async {
+        let service = LicenseService(appName: "SaneClip", purchaseBackend: .appStore(productID: "sku"), keychain: MockKeychainService())
+        service.applyDemoState(isLicensed: true)
+        service.syncAppStore = { throw StoreKitError.unknown }
+        await service.restorePurchases()
+        #expect(service.purchaseError?.contains("Restore failed") == true)
+        #expect(!service.isPurchasing)
+        service.syncAppStore = { throw StoreKitError.userCancelled }
+        await service.restorePurchases()
+        #expect(service.purchaseError == nil)
+        #expect(service.isLicensed)
+        #expect(!service.isPurchasing)
+    }
+
+    @Test("Failed purchases permit explicit retry, cancellation is quiet and pending approval cannot double-submit")
+    @MainActor
+    func appStorePurchaseRecovery() async {
+        let service = LicenseService(appName: "SaneClip", purchaseBackend: .appStore(productID: "sku"), keychain: MockKeychainService())
+        service.applyDemoState(isLicensed: false, appStoreDisplayPrice: "$19.99")
+        var attempts = 0
+        service.loadStoreOffer = { _ in
+            .init(displayPrice: "$19.99") {
+                attempts += 1
+                switch attempts {
+                case 1: throw StoreKitError.unknown
+                case 2: throw StoreKitError.userCancelled
+                default: return .pending
+                }
+            }
+        }
+        await service.purchasePro()
+        #expect(service.purchaseError != nil)
+        #expect(!service.isPurchasing)
+        await service.purchasePro()
+        #expect(service.purchaseError == nil)
+        await service.purchasePro()
+        #expect(service.purchaseError == LicenseService.pendingApproval)
+        await service.purchasePro()
+        #expect(attempts == 3)
+        #expect(!service.isLicensed)
+        #expect(!service.isPurchasing)
     }
 
     @Test("Expired Pro trial removes Pro access")

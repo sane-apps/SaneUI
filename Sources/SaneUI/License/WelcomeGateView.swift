@@ -519,6 +519,14 @@ public struct WelcomeGateView: View {
     @State private var currentPage = 0
     @State private var navigateForward = true
     @State private var selectedTier: Tier = .pro
+    private enum StoreAction { case purchase, restore }
+    private struct StoreFeedback: Identifiable {
+        let id = UUID()
+        let message: String
+        let action: StoreAction
+    }
+
+    @State private var storeFeedback: StoreFeedback?
     @State private var showingLicenseEntry = false
     @State private var permissionGrantedStates: [Bool]
     @State private var outboundActionInFlight = false
@@ -631,6 +639,20 @@ public struct WelcomeGateView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(onboardingBackground)
         .saneWindowContentSize(frameSize)
+        .alert(item: $storeFeedback) { feedback in
+            if feedback.message == LicenseService.pendingApproval {
+                return Alert(title: Text("Awaiting approval"), message: Text(feedback.message))
+            }
+            let restoring = feedback.action == .restore
+            return Alert(
+                title: Text(restoring ? "Couldn’t restore purchases" : "Purchase not completed"),
+                message: Text(feedback.message),
+                primaryButton: .default(Text(restoring ? "Retry Restore" : "Retry Purchase")) {
+                    runStoreAction(feedback.action)
+                },
+                secondaryButton: .cancel()
+            )
+        }
         .sheet(isPresented: $showingLicenseEntry) {
             LicenseEntryView(licenseService: licenseService)
         }
@@ -665,6 +687,19 @@ public struct WelcomeGateView: View {
         .task {
             if licenseService.usesAppStorePurchase {
                 await licenseService.preloadAppStoreProduct()
+            }
+        }
+    }
+
+    private func runStoreAction(_ action: StoreAction) {
+        Task {
+            guard !licenseService.isPurchasing else { return }
+            switch action {
+            case .purchase: await licenseService.purchasePro()
+            case .restore: await licenseService.restorePurchases()
+            }
+            if let message = licenseService.purchaseError {
+                storeFeedback = StoreFeedback(message: message, action: action)
             }
         }
     }
@@ -1606,7 +1641,7 @@ public struct WelcomeGateView: View {
                             Task.detached {
                                 await EventTracker.log("app_store_purchase_clicked", app: appName.lowercased())
                             }
-                            Task { await licenseService.purchasePro() }
+                            runStoreAction(.purchase)
                         } else if let url = licenseService.checkoutURL {
                             SanePlatform.open(url)
                             Task.detached {
@@ -1805,7 +1840,7 @@ public struct WelcomeGateView: View {
                             Task.detached {
                                 await EventTracker.log("app_store_purchase_clicked", app: appName.lowercased())
                             }
-                            Task { await licenseService.purchasePro() }
+                            runStoreAction(.purchase)
                         } else if let url = licenseService.checkoutURL {
                             SanePlatform.open(url)
                             Task.detached {
@@ -1825,7 +1860,7 @@ public struct WelcomeGateView: View {
 
             if licenseService.usesAppStorePurchase {
                 Button("Restore Purchases") {
-                    Task { await licenseService.restorePurchases() }
+                    runStoreAction(.restore)
                 }
                 .buttonStyle(OnboardingSecondaryButtonStyle())
                 .font(.system(size: 14))
@@ -2053,7 +2088,7 @@ public struct WelcomeGateView: View {
                     Task.detached {
                         await EventTracker.log("app_store_purchase_clicked", app: appName.lowercased())
                     }
-                    Task { await licenseService.purchasePro() }
+                    runStoreAction(.purchase)
                 }
                 return
             }

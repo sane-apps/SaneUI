@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import os.log
+import os.lock
 #if canImport(StoreKit)
     import StoreKit
 #endif
@@ -210,7 +211,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
     }
 
     public var displayPriceLabel: String {
-        appStoreDisplayPrice ?? defaultDisplayPrice
+        usesAppStorePurchase ? (appStoreDisplayPrice ?? "See price") : defaultDisplayPrice
     }
 
     // MARK: - Configuration
@@ -265,18 +266,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
     }
 
     private var defaultDisplayPrice: String {
-        switch (appName.lowercased(), purchaseBackend) {
-        case ("saneclick", .appStore):
-            "$9.99"
-        case ("saneclick", _):
-            "$14.99"
-        case ("sanesales", _):
-            "$9.99"
-        case ("sanebar", _), ("saneclip", _), ("sanehosts", _):
-            "$14.99"
-        default:
-            "$14.99"
-        }
+        appName.lowercased() == "sanesales" ? "$9.99" : "$14.99"
     }
 
     public var distributionChannel: SaneDistributionChannel {
@@ -428,7 +418,43 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
         @ObservationIgnored private var hasConfiguredAppStoreObservation = false
         @ObservationIgnored private var appStoreTransactionUpdatesTask: Task<Void, Never>?
         @ObservationIgnored private var appStoreDidBecomeActiveTask: Task<Void, Never>?
-        private var appStoreProduct: Product?
+        @ObservationIgnored private var storefrontUpdatesTask: Task<Void, Never>?
+        @ObservationIgnored private var quoteRequest = 0
+        @ObservationIgnored var syncAppStore: @MainActor () async throws -> Void = { try await AppStore.sync() }
+
+        // Keep the product and its localized price together. Only a verified
+        // StoreKit transaction can unlock access, even with a test offer.
+        enum StoreOfferError: Error { case storefrontChanged }
+
+        struct StoreOffer {
+            let displayPrice: String
+            let purchase: @MainActor () async throws -> Product.PurchaseResult
+        }
+
+        @ObservationIgnored var loadStoreOffer: @MainActor (String) async throws -> StoreOffer? = { id in
+            guard let product = try await Product.products(for: [id]).first(where: { $0.id == id }) else {
+                return nil
+            }
+            return StoreOffer(displayPrice: product.displayPrice) {
+                // An account change may cancel the sheet before Storefront.updates
+                // arrives. Distinguish that cancellation from the customer's own.
+                let switched = OSAllocatedUnfairLock(initialState: false)
+                let result: Product.PurchaseResult
+                do {
+                    result = try await product.purchase(options: [.onStorefrontChange { _ in
+                        switched.withLock { $0 = true }
+                        return false
+                    }])
+                } catch {
+                    if switched.withLock({ $0 }) { throw StoreOfferError.storefrontChanged }
+                    throw error
+                }
+                if case .userCancelled = result, switched.withLock({ $0 }) {
+                    throw StoreOfferError.storefrontChanged
+                }
+                return result
+            }
+        }
     #endif
 
     public convenience init(
@@ -486,6 +512,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
         #if canImport(StoreKit)
             appStoreTransactionUpdatesTask?.cancel()
             appStoreDidBecomeActiveTask?.cancel()
+            storefrontUpdatesTask?.cancel()
         #endif
     }
 
@@ -772,21 +799,47 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
         try? data.write(to: url)
     }
 
-    public func preloadAppStoreProduct() async {
-        guard case let .appStore(productID) = purchaseBackend else { return }
-        #if canImport(StoreKit)
+    static let pendingApproval = "Your purchase is awaiting approval. Access will unlock automatically after approval."
+    private static let regionChanged = "Your App Store region changed. Review the new price before buying."
+    private static let priceUnavailable = "The App Store couldn’t load the price. Check your connection and try again."
+
+    #if canImport(StoreKit)
+        // A late startup response must never replace a newer storefront or checkout quote.
+        private func refreshOffer(productID: String) async -> StoreOffer? {
+            quoteRequest += 1
+            let request = quoteRequest
+            let offer: StoreOffer?
             do {
-                let products = try await Product.products(for: [productID])
-                appStoreProduct = products.first
-                appStoreDisplayPrice = appStoreProduct?.displayPrice ?? appStoreDisplayPrice
-                if appStoreProduct == nil {
-                    purchaseError = "Purchasing is not configured yet in App Store Connect."
-                    logger.error("StoreKit product not found for \(productID)")
-                }
+                offer = try await loadStoreOffer(productID)
             } catch {
-                purchaseError = "Could not load App Store pricing right now."
-                logger.error("StoreKit product fetch failed: \(error.localizedDescription)")
+                logger.error("StoreKit price lookup failed: \(error.localizedDescription)")
+                offer = nil
             }
+            guard request == quoteRequest else { return nil }
+            appStoreDisplayPrice = offer?.displayPrice
+            if purchaseError == Self.priceUnavailable || (purchaseError == nil && !isLicensed) {
+                purchaseError = offer == nil ? Self.priceUnavailable : nil
+            }
+            return offer
+        }
+
+        func storefrontChanged() async {
+            guard case let .appStore(id) = purchaseBackend else { return }
+            appStoreDisplayPrice = nil
+            _ = await refreshOffer(productID: id)
+        }
+
+        private static func wasCancelled(_ error: Error) -> Bool {
+            if error is CancellationError { return true }
+            if case StoreKitError.userCancelled = error { return true }
+            return (error as? SKError)?.code == .paymentCancelled
+        }
+    #endif
+
+    public func preloadAppStoreProduct() async {
+        guard case let .appStore(productID) = purchaseBackend, !isPurchasing else { return }
+        #if canImport(StoreKit)
+            _ = await refreshOffer(productID: productID)
         #else
             purchaseError = "App Store purchases are not available on this platform."
         #endif
@@ -799,33 +852,41 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
         }
 
         #if canImport(StoreKit)
+            guard !isPurchasing, !isLicensed, purchaseError != Self.pendingApproval else { return }
             isPurchasing = true
+            defer { isPurchasing = false }
             purchaseError = nil
             validationError = nil
 
-            if appStoreProduct == nil {
-                await preloadAppStoreProduct()
+            // Never purchase from a cached Product after a failed refresh.
+            let shownPrice = appStoreDisplayPrice
+            guard let offer = await refreshOffer(productID: productID) else {
+                if purchaseError == nil, !isLicensed {
+                    purchaseError = Self.regionChanged
+                }
+                return
             }
-
-            guard let product = appStoreProduct else {
-                purchaseError = "Purchasing is not configured yet in App Store Connect."
-                isPurchasing = false
+            guard !Task.isCancelled, !isLicensed else { return }
+            guard let shownPrice else {
+                purchaseError = "The App Store price is \(offer.displayPrice). Review it before buying."
+                return
+            }
+            if shownPrice != offer.displayPrice {
+                purchaseError = "The price changed to \(offer.displayPrice). Review the new price before buying."
                 return
             }
 
             do {
-                let result = try await product.purchase()
+                let result = try await offer.purchase()
                 switch result {
                 case let .success(verification):
                     guard case let .verified(transaction) = verification else {
                         purchaseError = "Purchase verification failed. Please try again."
-                        isPurchasing = false
                         return
                     }
 
                     if transaction.productID != productID {
                         purchaseError = "Unexpected product received from App Store."
-                        isPurchasing = false
                         return
                     }
 
@@ -836,18 +897,22 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
                     validationError = nil
                     logger.info("App Store purchase completed for \(productID)")
                 case .pending:
-                    purchaseError = "Purchase is pending approval."
+                    purchaseError = Self.pendingApproval
                 case .userCancelled:
                     break
                 @unknown default:
                     purchaseError = "Purchase was not completed."
                 }
+            } catch StoreOfferError.storefrontChanged {
+                await storefrontChanged()
+                if !isLicensed, purchaseError == nil {
+                    purchaseError = Self.regionChanged
+                }
             } catch {
-                purchaseError = "Purchase failed. Please try again."
+                guard !Self.wasCancelled(error), !isLicensed else { return }
+                purchaseError = "The App Store couldn’t confirm your purchase. Try again or restore if you already paid."
                 logger.error("StoreKit purchase failed: \(error.localizedDescription)")
             }
-
-            isPurchasing = false
         #else
             purchaseError = "App Store purchases are not available on this platform."
         #endif
@@ -856,10 +921,12 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
     public func restorePurchases() async {
         guard case let .appStore(productID) = purchaseBackend else { return }
         #if canImport(StoreKit)
+            guard !isPurchasing else { return }
             isPurchasing = true
+            defer { isPurchasing = false }
             purchaseError = nil
             do {
-                try await AppStore.sync()
+                try await syncAppStore()
                 let restoredFromUnfinished = await processUnfinishedAppStoreTransactions(productID: productID)
                 await refreshAppStoreEntitlement()
                 if restoredFromUnfinished && !isLicensed {
@@ -870,10 +937,10 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
                     purchaseError = "No prior purchase was found for this Apple ID."
                 }
             } catch {
+                guard !Self.wasCancelled(error) else { return }
                 purchaseError = "Restore failed. Please try again."
                 logger.error("StoreKit restore failed: \(error.localizedDescription)")
             }
-            isPurchasing = false
         #else
             purchaseError = "App Store purchases are not available on this platform."
         #endif
@@ -1003,6 +1070,13 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
                 for await result in Transaction.updates {
                     guard !Task.isCancelled else { return }
                     await self?.handleAppStoreTransactionUpdate(result, expectedProductID: productID)
+                }
+            }
+
+            storefrontUpdatesTask = Task { [weak self] in
+                for await _ in Storefront.updates {
+                    guard !Task.isCancelled else { return }
+                    await self?.storefrontChanged()
                 }
             }
 
