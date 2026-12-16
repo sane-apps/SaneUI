@@ -854,6 +854,10 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
     }
 
     public func purchasePro() async {
+        await purchasePro(reviewedPrice: appStoreDisplayPrice)
+    }
+
+    func purchasePro(reviewedPrice: String?) async {
         guard case let .appStore(productID) = purchaseBackend else {
             purchaseError = distributionChannel.purchaseManagementMessage
             return
@@ -871,7 +875,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
             validationError = nil
 
             // Never purchase from a cached Product after a failed refresh.
-            let shownPrice = appStoreDisplayPrice
+            let shownPrice = reviewedPrice
             guard let offer = await refreshOffer(productID: productID) else {
                 if purchaseError == nil, !isLicensed {
                     purchaseError = Self.regionChanged

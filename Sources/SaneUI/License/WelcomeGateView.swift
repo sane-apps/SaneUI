@@ -524,6 +524,7 @@ public struct WelcomeGateView: View {
         let id = UUID()
         let message: String
         let action: StoreAction
+        let reviewedPrice: String?
     }
 
     @State private var storeFeedback: StoreFeedback?
@@ -648,7 +649,7 @@ public struct WelcomeGateView: View {
                 title: Text(restoring ? "Couldn’t restore purchases" : "Purchase not completed"),
                 message: Text(feedback.message),
                 primaryButton: .default(Text(restoring ? "Retry Restore" : "Retry Purchase")) {
-                    runStoreAction(feedback.action)
+                    runStoreAction(feedback.action, retry: feedback)
                 },
                 secondaryButton: .cancel()
             )
@@ -691,15 +692,16 @@ public struct WelcomeGateView: View {
         }
     }
 
-    private func runStoreAction(_ action: StoreAction) {
+    private func runStoreAction(_ action: StoreAction, retry: StoreFeedback? = nil) {
+        let price = retry == nil ? licenseService.appStoreDisplayPrice : retry?.reviewedPrice
         Task {
             guard !licenseService.isPurchasing else { return }
             switch action {
-            case .purchase: await licenseService.purchasePro()
+            case .purchase: await licenseService.purchasePro(reviewedPrice: price)
             case .restore: await licenseService.restorePurchases()
             }
             if let message = licenseService.purchaseError {
-                storeFeedback = StoreFeedback(message: message, action: action)
+                storeFeedback = StoreFeedback(message: message, action: action, reviewedPrice: licenseService.appStoreDisplayPrice)
             }
         }
     }

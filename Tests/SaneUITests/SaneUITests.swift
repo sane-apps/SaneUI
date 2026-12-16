@@ -1076,6 +1076,10 @@ struct SaneLicenseServiceTests {
         #expect(purchases == 0)
         #expect(service.displayPriceLabel == "$12.99")
         #expect(service.purchaseError?.contains("$12.99") == true)
+        // An old retry alert can remain on screen after the storefront changes.
+        await service.purchasePro(reviewedPrice: "$9.99")
+        #expect(purchases == 0)
+        #expect(service.purchaseError?.contains("$12.99") == true)
         await service.purchasePro()
         #expect(purchases == 1)
         #expect(service.purchaseError == nil)
