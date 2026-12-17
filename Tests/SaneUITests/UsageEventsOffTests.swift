@@ -199,6 +199,10 @@ struct UsageEventsOffTests {
             #expect(!text.contains("dist.saneapps.com"), "\(file.lastPathComponent)")
             #expect(!text.contains("/api/event"), "\(file.lastPathComponent)")
             #expect(!text.contains("SaneApps.EventTracker.logged"), "\(file.lastPathComponent)")
+            // Customer-facing copy must not promise or describe usage events either.
+            for claim in ["product events", "aggregate counts", "usage events may", "anonymous counts"] {
+                #expect(!text.localizedCaseInsensitiveContains(claim), "\(file.lastPathComponent): \(claim)")
+            }
             if file.lastPathComponent == "EventTracker.swift" {
                 #expect(!text.contains("URLSession"))
                 #expect(!text.contains("UserDefaults.standard.set"))

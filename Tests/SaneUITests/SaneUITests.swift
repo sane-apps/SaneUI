@@ -779,7 +779,8 @@ struct WelcomeGateFlowPolicyTests {
         )
 
         #expect(source.contains("Your files, scripts, clipboard, and other personal content are not captured."))
-        #expect(source.contains("Anonymous aggregate product events may be sent as described in the privacy policy."))
+        #expect(source.contains("No usage counts or analytics are sent."))
+        #expect(!source.contains("product events may be sent"))
         #expect(!source.contains("No data collected."))
         #expect(!source.contains("No extra setup is required here."))
     }

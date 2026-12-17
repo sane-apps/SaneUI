@@ -617,7 +617,7 @@ public struct WelcomeGateView: View {
             bullets: [
                 ("video.slash.fill", "No screen recording or screenshots."),
                 ("doc.text.magnifyingglass", "Your files, scripts, clipboard, and other personal content are not captured."),
-                ("chart.bar.xaxis", "Anonymous aggregate product events may be sent as described in the privacy policy.")
+                ("hand.raised.fill", "No usage counts or analytics are sent.")
             ],
             grantedMessage: "Your personal content stays on your device. No extra access is required here."
         )
