@@ -6,11 +6,33 @@ private let eventLogger = Logger(subsystem: "com.saneapps", category: "EventTrac
 /// Anonymous aggregate event tracking via sane-dist Worker.
 /// Fire-and-forget, silent failure — must never affect app behavior.
 ///
+/// Setapp builds send nothing. Setapp review guideline 7.1 bars sending data about a user without
+/// prior permission, so when the app's Info.plist says `SaneDistributionChannel = setapp` every call
+/// is a no-op: no request, and no "already sent" marker in UserDefaults. This is decided at run time
+/// from the Info.plist, because an app target's `SETAPP` compile flag never reaches this package.
+///
 /// ```swift
 /// Task.detached { await EventTracker.log("upsell_shown", app: "saneclick") }
 /// ```
 public enum EventTracker: Sendable {
     private static let endpoint = "https://dist.saneapps.com/api/event"
+
+    /// Sends one prepared request. Tests swap this to observe requests without touching the network.
+    typealias Transport = @Sendable (URLRequest) async -> Void
+
+    static let networkTransport: Transport = { request in
+        _ = try? await URLSession.shared.data(for: request)
+    }
+
+    /// False in Setapp builds: they send no usage events and store no event markers.
+    /// Apps that keep their own once-only markers must check this before writing one.
+    public static var sendsUsageEvents: Bool {
+        sendsUsageEvents(bundle: .main)
+    }
+
+    static func sendsUsageEvents(bundle: Bundle) -> Bool {
+        LicenseService.runtimeDistributionChannel(bundle: bundle) != .setapp
+    }
 
     /// Shared funnel events that stay aggregate-only.
     public enum FunnelEvent: String, Sendable {
@@ -51,10 +73,24 @@ public enum EventTracker: Sendable {
         app: String,
         defaults: UserDefaults = .standard
     ) async {
+        await logOnce(event, app: app, defaults: defaults, bundle: .main, transport: networkTransport)
+    }
+
+    static func logOnce(
+        _ event: String,
+        app: String,
+        defaults: UserDefaults,
+        bundle: Bundle,
+        transport: Transport
+    ) async {
+        guard sendsUsageEvents(bundle: bundle) else {
+            logSkipped(event, app: app)
+            return
+        }
         let key = onceKey(app: app, event: event)
         guard !defaults.bool(forKey: key) else { return }
         defaults.set(true, forKey: key)
-        await log(event, app: app)
+        await send(event, app: app, tier: nil, targetVersion: nil, targetBuild: nil, bundle: bundle, transport: transport)
     }
 
     /// Log an event. Call from `Task.detached` so it never blocks the calling actor.
@@ -70,20 +106,53 @@ public enum EventTracker: Sendable {
         targetVersion: String? = nil,
         targetBuild: String? = nil
     ) async {
+        await send(
+            event,
+            app: app,
+            tier: tier,
+            targetVersion: targetVersion,
+            targetBuild: targetBuild,
+            bundle: .main,
+            transport: networkTransport
+        )
+    }
+
+    static func send(
+        _ event: String,
+        app: String,
+        tier: String?,
+        targetVersion: String?,
+        targetBuild: String?,
+        bundle: Bundle,
+        transport: Transport
+    ) async {
+        guard sendsUsageEvents(bundle: bundle) else {
+            logSkipped(event, app: app)
+            return
+        }
         var components = URLComponents(string: endpoint)
         components?.queryItems = queryItems(for: telemetryPayload(
             app: app,
             event: event,
             tier: tier,
             targetVersion: targetVersion,
-            targetBuild: targetBuild
+            targetBuild: targetBuild,
+            appVersion: appVersion(bundle: bundle),
+            build: buildVersion(bundle: bundle),
+            channel: distributionChannel(bundle: bundle)
         ))
         guard let url = components?.url else { return }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 10
-        _ = try? await URLSession.shared.data(for: request)
+        await transport(request)
         eventLogger.debug("Event logged: \(event) for \(app)")
+    }
+
+    private static func logSkipped(_ event: String, app: String) {
+        eventLogger.notice(
+            "EventTracker skipped \(event, privacy: .public) for \(app, privacy: .public): Setapp build sends no usage data"
+        )
     }
 
     static func telemetryPayload(
@@ -166,12 +235,13 @@ public enum EventTracker: Sendable {
         #endif
     }
 
+    /// Reads the channel at run time. A `#if SETAPP` here never fired: Xcode does not pass an app
+    /// target's compile flags to Swift packages, so Setapp builds reported "direct".
     static func distributionChannel(bundle: Bundle) -> String {
-        #if SETAPP
-            "setapp"
-        #else
-            LicenseService.isRuntimeAppStoreBuild(bundle: bundle) ? "app_store" : "direct"
-        #endif
+        if LicenseService.runtimeDistributionChannel(bundle: bundle) == .setapp {
+            return "setapp"
+        }
+        return LicenseService.isRuntimeAppStoreBuild(bundle: bundle) ? "app_store" : "direct"
     }
 
     static func resolvedTier(explicitTier: String?, event: String) -> String? {

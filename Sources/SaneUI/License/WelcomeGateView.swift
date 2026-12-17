@@ -41,6 +41,28 @@ enum WelcomeGateCopy {
         }
     }
 
+    /// Page 2 line. Setapp customers never see a trial, so that build names what is included instead.
+    static func walkthroughDetail(appName: String, channel: SaneDistributionChannel) -> String {
+        switch channel {
+        case .setapp:
+            "See how \(appName) works, what's included,\nand what stays on your device."
+        case .direct, .appStore:
+            "See how \(appName) works, what your trial includes,\nand what stays on your device."
+        }
+    }
+
+    /// Final-page title once access is unlocked. Setapp access is a membership, not a purchase.
+    static func activatedTitle(
+        channel: SaneDistributionChannel,
+        usesDonationSupport: Bool,
+        isTrialActive: Bool
+    ) -> String {
+        if channel == .setapp || usesDonationSupport {
+            return "You're all set"
+        }
+        return isTrialActive ? "Enjoy Your Trial" : "Purchase Complete"
+    }
+
     static func proSubtitle(appSlug: String) -> String {
         switch appSlug {
         case "sanehosts":
@@ -537,6 +559,11 @@ public struct WelcomeGateView: View {
         licenseService.distributionChannel == .direct
     }
 
+    /// Setapp is a subscription service: its build names no price, trial, tier, or upgrade.
+    private var usesSetappCopy: Bool {
+        licenseService.usesSetappPurchase
+    }
+
     private var resolvedProTierTitle: String {
         proTierTitleOverride
             ?? (licenseService.usesSetappPurchase ? "Included with Setapp" : "Full Access — \(licenseService.displayPriceLabel)")
@@ -758,7 +785,9 @@ public struct WelcomeGateView: View {
         case "sanesales":
             "Track revenue, orders, products, and trends across any date range."
         case "saneclip":
-            usesDirectTrialFlow
+            usesSetappCopy
+                ? "Private clipboard history for your Mac, with every feature included."
+                : usesDirectTrialFlow
                 ? "Private clipboard history for your Mac, with every feature included during your trial."
                 : """
                 Private clipboard history for your Mac. Start with the free core, then unlock deeper paste and \
@@ -780,7 +809,9 @@ public struct WelcomeGateView: View {
         case "sanesales":
             "Connect your sales platforms, then review history, exports, widgets, and multi-provider views."
         case "saneclip":
-            usesDirectTrialFlow
+            usesSetappCopy
+                ? "A short walkthrough of history, capture, paste tools, and privacy."
+                : usesDirectTrialFlow
                 ? "A short walkthrough of history, capture, paste tools, privacy, and your 14-day trial."
                 : """
                 A short walkthrough: Basic, Pro, the Sane Promise, and the optional access behind capture and \
@@ -808,6 +839,13 @@ public struct WelcomeGateView: View {
 
     private var welcomeHighlights: [(icon: String, text: String)] {
         if appSlug == "saneclip" {
+            if usesSetappCopy {
+                return [
+                    ("clipboard", "Keep clipboard history searchable, pinnable, and easy to recover."),
+                    ("cursorarrow.motionlines", "Open history where you work, at the menu bar or right at the cursor."),
+                    ("text.viewfinder", "OCR capture, smarter paste, snippets, rules, and privacy controls are all included.")
+                ]
+            }
             if usesDirectTrialFlow {
                 return [
                     ("clipboard", "Keep clipboard history searchable, pinnable, and easy to recover."),
@@ -946,7 +984,7 @@ public struct WelcomeGateView: View {
                 .font(.system(size: 28, weight: .bold, design: .serif))
                 .foregroundStyle(.white)
 
-            Text("See how \(appName) works, what your trial includes,\nand what stays on your device.")
+            Text(WelcomeGateCopy.walkthroughDetail(appName: appName, channel: licenseService.distributionChannel))
                 .font(.system(size: 17))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
@@ -1101,10 +1139,12 @@ public struct WelcomeGateView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: goldenGap) {
                     VStack(spacing: goldenBase * 0.62) {
-                        (Text("Full Access ").foregroundStyle(.white) + Text("Overview").foregroundStyle(saneAccentGradient))
+                        (Text(usesSetappCopy ? "Power Tools " : "Full Access ").foregroundStyle(.white) + Text("Overview").foregroundStyle(saneAccentGradient))
                             .font(.system(size: 30, weight: .bold, design: .serif))
 
-                        Text("Upgrade for OCR capture, smarter paste, deeper organization, and stronger privacy controls.")
+                        Text(usesSetappCopy
+                            ? "OCR capture, smarter paste, deeper organization, and stronger privacy controls are all included."
+                            : "Upgrade for OCR capture, smarter paste, deeper organization, and stronger privacy controls.")
                             .font(.system(size: 17, weight: .medium))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
@@ -1114,7 +1154,7 @@ public struct WelcomeGateView: View {
 
                     VStack(spacing: goldenBase * 0.62) {
                         featureCard(
-                            title: "What Full Access Adds",
+                            title: usesSetappCopy ? "Power Tools" : "What Full Access Adds",
                             subtitle: "OCR capture, smarter paste, reusable text, and stronger control",
                             features: proFeatures.filter { !$0.text.localizedCaseInsensitiveContains("everything in basic") },
                             columns: 1,
@@ -1291,7 +1331,7 @@ public struct WelcomeGateView: View {
                 )
                 PromisePillarCard(
                     icon: "heart.fill", color: .red, title: "Love",
-                    lines: ["Built to serve you.", "Pay once, yours forever.", "No subscriptions. No ads."]
+                    lines: SanePromiseView.loveLines(for: licenseService.distributionChannel)
                 )
                 PromisePillarCard(
                     icon: "brain.head.profile", color: .cyan, title: "Sound Mind",
@@ -1411,7 +1451,8 @@ public struct WelcomeGateView: View {
             directTrialSummaryView
                 .padding(.horizontal, 24)
                 .padding(.vertical, 8)
-        } else if licenseService.isPro {
+        } else if licenseService.isPro || licenseService.usesSetappPurchase {
+            // Setapp grants access through its membership, so that build never shows a plan picker or price.
             proActivatedView
                 .padding(.horizontal, 24)
                 .padding(.vertical, 8)
@@ -1512,9 +1553,11 @@ public struct WelcomeGateView: View {
                 .font(.system(size: 44))
                 .foregroundStyle(.green)
 
-            Text(usesDonationSupport
-                ? "You're all set"
-                : (licenseService.isProTrialActive ? "Enjoy Your Trial" : "Purchase Complete"))
+            Text(WelcomeGateCopy.activatedTitle(
+                channel: licenseService.distributionChannel,
+                usesDonationSupport: usesDonationSupport,
+                isTrialActive: licenseService.isProTrialActive
+            ))
                 .font(.system(size: 28, weight: .bold, design: .serif))
                 .foregroundStyle(.white)
 
