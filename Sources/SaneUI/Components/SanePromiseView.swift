@@ -29,11 +29,9 @@ public struct SanePromiseView: View {
             "100% transparent code.",
             "Actively maintained."
         ],
-        loveLines: [String] = [
-            "Built to serve you.",
-            "Pay once, yours forever.",
-            "No subscriptions. No ads."
-        ],
+        loveLines: [String] = SanePromiseView.loveLines(
+            for: LicenseService.runtimeDistributionChannel() ?? .direct
+        ),
         soundMindLines: [String] = [
             "Calm and focused.",
             "Does one thing well.",
@@ -43,6 +41,19 @@ public struct SanePromiseView: View {
         self.powerLines = powerLines
         self.loveLines = loveLines
         self.soundMindLines = soundMindLines
+    }
+
+    /// The Love pillar's lines for a distribution channel.
+    ///
+    /// Direct and App Store builds are one-time purchases, so they keep "Pay once" and "No subscriptions".
+    /// Setapp is a subscription service, so that build makes no price or subscription claim.
+    public static func loveLines(for channel: SaneDistributionChannel) -> [String] {
+        switch channel {
+        case .setapp:
+            ["Built to serve you.", "Every feature included.", "No ads."]
+        case .direct, .appStore:
+            ["Built to serve you.", "Pay once, yours forever.", "No subscriptions. No ads."]
+        }
     }
 
     public var body: some View {
