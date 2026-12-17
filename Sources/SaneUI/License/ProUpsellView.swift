@@ -90,11 +90,6 @@ public struct ProUpsellView<Feature: ProFeatureDescribing>: View {
             if newValue { closeView() }
         }
         .onAppear {
-            let appName = licenseService.appName.lowercased()
-            Task.detached {
-                await EventTracker.log(.paywallSeen, app: appName)
-                await EventTracker.log("upsell_shown", app: appName)
-            }
             if licenseService.usesAppStorePurchase {
                 Task { await licenseService.preloadAppStoreProduct() }
             }
@@ -171,10 +166,6 @@ public struct ProUpsellView<Feature: ProFeatureDescribing>: View {
 
                 if licenseService.usesAppStorePurchase {
                     Button {
-                        let appName = licenseService.appName.lowercased()
-                        Task.detached {
-                            await EventTracker.log(.checkoutClicked, app: appName)
-                        }
                         Task { await licenseService.purchasePro() }
                     } label: {
                         Text(licenseService.isPurchasing ? "Processing..." : "Buy \(licenseService.appName) — \(licenseService.displayPriceLabel)")
@@ -206,13 +197,8 @@ public struct ProUpsellView<Feature: ProFeatureDescribing>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Button {
-                        let appName = licenseService.appName.lowercased()
                         if let url = licenseService.checkoutURL {
                             SanePlatform.open(url)
-                        }
-                        Task.detached {
-                            await EventTracker.log(.checkoutClicked, app: appName)
-                            await EventTracker.log("upsell_clicked_buy", app: appName)
                         }
                     } label: {
                         Text("Buy \(licenseService.appName) — \(licenseService.displayPriceLabel)")

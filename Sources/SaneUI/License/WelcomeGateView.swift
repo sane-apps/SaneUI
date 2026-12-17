@@ -686,9 +686,6 @@ public struct WelcomeGateView: View {
         }
         .onAppear {
             onPageChange?(currentPage)
-            Task.detached {
-                await EventTracker.logOnce(.onboardingStarted, app: appName.lowercased())
-            }
         }
         .onReceive(NotificationCenter.default.publisher(for: SanePlatform.didBecomeActiveNotification)) { _ in
             permissionGrantedStates = permissionConfig.sections.enumerated().map { index, section in
@@ -705,9 +702,6 @@ public struct WelcomeGateView: View {
             guard autoDismissOnPro, newValue else { return }
             guard !licenseService.isProTrialActive else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                Task.detached {
-                    await EventTracker.logOnce(.onboardingCompleted, app: appName.lowercased())
-                }
                 onComplete?()
                 dismiss()
             }
@@ -1560,10 +1554,6 @@ public struct WelcomeGateView: View {
                         if let url = supportURL {
                             SanePlatform.open(url)
                         }
-                        Task.detached {
-                            await EventTracker.log(.checkoutClicked, app: appName.lowercased())
-                            await EventTracker.log("upsell_clicked_buy", app: appName.lowercased())
-                        }
                     }
                 }
                 .buttonStyle(
@@ -1609,9 +1599,6 @@ public struct WelcomeGateView: View {
                     runSingleOutboundAction {
                         if let url = supportURL {
                             SanePlatform.open(url)
-                        }
-                        Task.detached {
-                            await EventTracker.log("checkout_clicked", app: appName.lowercased())
                         }
                     }
                 }
@@ -1679,20 +1666,10 @@ public struct WelcomeGateView: View {
                     runSingleOutboundAction {
                         if let donationURL {
                             SanePlatform.open(donationURL)
-                            Task.detached {
-                                await EventTracker.log("donate_clicked", app: appName.lowercased())
-                            }
                         } else if licenseService.usesAppStorePurchase {
-                            Task.detached {
-                                await EventTracker.log("app_store_purchase_clicked", app: appName.lowercased())
-                            }
                             runStoreAction(.purchase)
                         } else if let url = licenseService.checkoutURL {
                             SanePlatform.open(url)
-                            Task.detached {
-                                await EventTracker.log(.checkoutClicked, app: appName.lowercased())
-                                await EventTracker.log("upsell_clicked_buy", app: appName.lowercased())
-                            }
                         }
                     }
                 }
@@ -1882,16 +1859,9 @@ public struct WelcomeGateView: View {
                 Button {
                     runSingleOutboundAction {
                         if licenseService.usesAppStorePurchase {
-                            Task.detached {
-                                await EventTracker.log("app_store_purchase_clicked", app: appName.lowercased())
-                            }
                             runStoreAction(.purchase)
                         } else if let url = licenseService.checkoutURL {
                             SanePlatform.open(url)
-                            Task.detached {
-                                await EventTracker.log(.checkoutClicked, app: appName.lowercased())
-                                await EventTracker.log("upsell_clicked_buy", app: appName.lowercased())
-                            }
                         }
                     }
                 } label: {
@@ -2093,9 +2063,6 @@ public struct WelcomeGateView: View {
     private func completeOnboarding(useSecondaryAction: Bool = false) {
         if useSecondaryAction {
             onSecondaryCompletion?()
-            Task.detached {
-                await EventTracker.logOnce(.onboardingCompleted, app: appName.lowercased())
-            }
             onComplete?()
             dismiss()
             return
@@ -2105,15 +2072,8 @@ public struct WelcomeGateView: View {
             if !usesDonationSupport, licenseService.hasExpiredProTrial, let url = supportURL {
                 runSingleOutboundAction {
                     SanePlatform.open(url)
-                    Task.detached {
-                        await EventTracker.log("checkout_clicked", app: appName.lowercased())
-                        await EventTracker.log("upsell_clicked_buy", app: appName.lowercased())
-                    }
                 }
                 return
-            }
-            Task.detached {
-                await EventTracker.logOnce(.onboardingCompleted, app: appName.lowercased())
             }
             onComplete?()
             dismiss()
@@ -2130,9 +2090,6 @@ public struct WelcomeGateView: View {
         case .purchasePro:
             if licenseService.usesAppStorePurchase {
                 runSingleOutboundAction {
-                    Task.detached {
-                        await EventTracker.log("app_store_purchase_clicked", app: appName.lowercased())
-                    }
                     runStoreAction(.purchase)
                 }
                 return
@@ -2141,17 +2098,10 @@ public struct WelcomeGateView: View {
             if let url = supportURL {
                 runSingleOutboundAction {
                     SanePlatform.open(url)
-                    Task.detached {
-                        await EventTracker.log(usesDonationSupport ? "donate_clicked" : "checkout_clicked", app: appName.lowercased())
-                        await EventTracker.log(usesDonationSupport ? "donate_clicked" : "upsell_clicked_buy", app: appName.lowercased())
-                    }
                 }
             }
         case .complete:
             break
-        }
-        Task.detached {
-            await EventTracker.logOnce(.onboardingCompleted, app: appName.lowercased())
         }
         onComplete?()
         dismiss()

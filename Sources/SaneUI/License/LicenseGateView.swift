@@ -68,12 +68,6 @@ public struct LicenseGateView: View {
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .saneWindowContentSize(LicenseGateLayoutPolicy.frameSize)
-        .onAppear {
-            let appName = licenseService.appName.lowercased()
-            Task.detached {
-                await EventTracker.log(.paywallSeen, app: appName)
-            }
-        }
         .onChange(of: licenseService.isLicensed) { _, licensed in
             if licensed {
                 withAnimation(.easeInOut(duration: 0.3)) {
@@ -138,10 +132,6 @@ public struct LicenseGateView: View {
     private var purchaseActions: some View {
         VStack(spacing: 12) {
             Button {
-                let appName = licenseService.appName.lowercased()
-                Task.detached {
-                    await EventTracker.log(.checkoutClicked, app: appName)
-                }
                 if let donationURL {
                     NSWorkspace.shared.open(donationURL)
                 } else if licenseService.usesAppStorePurchase {
@@ -250,10 +240,6 @@ public struct LicenseGateView: View {
 
     private var continueWithoutPurchaseButton: some View {
         Button {
-            let appName = licenseService.appName.lowercased()
-            Task.detached {
-                await EventTracker.log(.paywallDismissed, app: appName)
-            }
             licenseService.continueWithoutPurchase()
         } label: {
             Text("Not now")
@@ -268,10 +254,6 @@ public struct LicenseGateView: View {
 
     private var quitButton: some View {
         Button {
-            let appName = licenseService.appName.lowercased()
-            Task.detached {
-                await EventTracker.log(.paywallQuit, app: appName)
-            }
             NSApplication.shared.terminate(nil)
         } label: {
             Text("Quit")

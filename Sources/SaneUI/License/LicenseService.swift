@@ -770,8 +770,6 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
             try? keychain.set(String(now.timeIntervalSince1970), forKey: startedAtKey)
             userDefaults.set(now.timeIntervalSince1970, forKey: startedAtKey)
             updateTrialLastSeenAt(now: now)
-            let name = appName.lowercased()
-            Task.detached { await EventTracker.logOnce("pro_trial_started", app: name) }
         }
     }
 
@@ -1010,8 +1008,6 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
                 persistStickyUnlock(email: licenseEmail)
                 validationError = nil
                 logger.info("License activated successfully")
-                let name = appName.lowercased()
-                Task.detached { await EventTracker.log("license_activated", app: name) }
             } else {
                 validationError = result.error ?? "Invalid code."
                 logger.info("License validation failed: \(result.error ?? "invalid")")

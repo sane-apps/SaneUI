@@ -817,7 +817,7 @@ struct WelcomeGateFlowPolicyTests {
 
         #expect(source.contains("private let onPageChange: ((Int) -> Void)?"))
         #expect(source.contains(".onAppear {\n            onPageChange?(currentPage)"))
-        #expect(source.contains("EventTracker.logOnce(.onboardingStarted"))
+        #expect(!source.contains("EventTracker"))
         #expect(source.contains(".onChange(of: currentPage) { _, newValue in\n            onPageChange?(newValue)\n        }"))
         #expect(source.contains("initialPage: Int = 0,"))
         #expect(source.contains("onPageChange: ((Int) -> Void)? = nil"))
@@ -1547,19 +1547,16 @@ struct SharedLicenseUIPolicyTests {
         }
     }
 
-    @Test("License gate logs anonymous aggregate view, buy, and quit events")
-    func licenseGateLogsAggregateEvents() throws {
+    @Test("License gate sends no usage events and still quits on Quit")
+    func licenseGateSendsNoUsageEvents() throws {
         let source = try String(
             contentsOf: saneUIPackageRootURL()
                 .appendingPathComponent("Sources/SaneUI/License/LicenseGateView.swift"),
             encoding: .utf8
         )
 
-        #expect(source.contains("EventTracker.log(.paywallSeen, app: appName)"))
-        #expect(source.contains("EventTracker.log(.checkoutClicked, app: appName)"))
-        #expect(source.contains("EventTracker.log(.paywallQuit, app: appName)"))
-        #expect(source.contains("Task.detached"))
-        #expect(source.contains("EventTracker.log(.paywallQuit, app: appName)\n            }\n            NSApplication.shared.terminate(nil)"))
+        #expect(!source.contains("EventTracker"))
+        #expect(source.contains("NSApplication.shared.terminate(nil)"))
     }
 
     @Test("Welcome gate uses entry label for direct key flow")
@@ -1605,7 +1602,7 @@ struct SharedLicenseUIPolicyTests {
         #expect(source.contains("if licenseService.usesSetappPurchase"))
         #expect(source.contains("Text(\"Included with Setapp\")"))
         #expect(source.contains("Text(\"Access is managed by Setapp.\")"))
-        #expect(source.contains("EventTracker.log(\"app_store_purchase_clicked\""))
+        #expect(!source.contains("EventTracker"))
         #expect(source.contains("currentPage = max(0, currentPage - 1)"))
         #expect(source.contains("currentPage = min(totalPages - 1, currentPage + 1)"))
     }
@@ -1728,76 +1725,6 @@ struct SharedLicenseUIPolicyTests {
         }
     }
 #endif
-
-struct SaneEventTrackerTests {
-    @Test("Telemetry payload includes version, channel, tier, and update target")
-    func telemetryPayloadIncludesDimensions() {
-        let payload = EventTracker.telemetryPayload(
-            app: "saneclip",
-            event: "update_available",
-            tier: "pro",
-            targetVersion: "2.1.33",
-            targetBuild: "2133",
-            appVersion: "2.1.32",
-            build: "2132",
-            osVersion: "15.3.1",
-            platform: "macos",
-            channel: "direct"
-        )
-
-        #expect(payload["app"] == "saneclip")
-        #expect(payload["event"] == "update_available")
-        #expect(payload["app_version"] == "2.1.32")
-        #expect(payload["build"] == "2132")
-        #expect(payload["os_version"] == "15.3.1")
-        #expect(payload["platform"] == "macos")
-        #expect(payload["channel"] == "direct")
-        #expect(payload["tier"] == "pro")
-        #expect(payload["target_version"] == "2.1.33")
-        #expect(payload["target_build"] == "2133")
-    }
-
-    @Test("Telemetry payload infers free tier from event name")
-    func telemetryPayloadInfersTier() {
-        let payload = EventTracker.telemetryPayload(
-            app: "saneclick",
-            event: "app_launch_free",
-            tier: nil,
-            targetVersion: nil,
-            targetBuild: nil,
-            appVersion: "1.0",
-            build: "100",
-            osVersion: "15.3.1",
-            platform: "macos",
-            channel: "setapp"
-        )
-
-        #expect(payload["tier"] == "free")
-        #expect(payload["channel"] == "setapp")
-    }
-
-    @Test("Funnel event names are stable for aggregate analytics")
-    func funnelEventNamesAreStable() {
-        #expect(EventTracker.FunnelEvent.onboardingStarted.rawValue == "onboarding_started")
-        #expect(EventTracker.FunnelEvent.onboardingCompleted.rawValue == "onboarding_completed")
-        #expect(EventTracker.FunnelEvent.demoStarted.rawValue == "demo_started")
-        #expect(EventTracker.FunnelEvent.providerConnectStarted.rawValue == "provider_connect_started")
-        #expect(EventTracker.FunnelEvent.providerConnectSuccess.rawValue == "provider_connect_success")
-        #expect(EventTracker.FunnelEvent.providerConnectFailed.rawValue == "provider_connect_failed")
-        #expect(EventTracker.FunnelEvent.paywallSeen.rawValue == "paywall_seen")
-        #expect(EventTracker.FunnelEvent.checkoutClicked.rawValue == "checkout_clicked")
-        #expect(EventTracker.FunnelEvent.paywallQuit.rawValue == "paywall_quit")
-        #expect(EventTracker.FunnelEvent.firstValueAction.rawValue == "first_value_action")
-    }
-
-    @Test("Once key contains no unique identifier")
-    func onceKeyContainsNoUniqueIdentifier() {
-        #expect(
-            EventTracker.onceKey(app: " SaneClip ", event: " Onboarding_Started ")
-                == "SaneApps.EventTracker.logged.saneclip.onboarding_started"
-        )
-    }
-}
 
 struct SaneInstallLocationTests {
     @Test("Treats /Applications as installed")

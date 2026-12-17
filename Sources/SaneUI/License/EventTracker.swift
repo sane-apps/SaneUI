@@ -1,40 +1,21 @@
 import Foundation
-import os.log
 
-private let eventLogger = Logger(subsystem: "com.saneapps", category: "EventTracker")
-
-/// Anonymous aggregate event tracking via sane-dist Worker.
-/// Fire-and-forget, silent failure — must never affect app behavior.
+/// Usage events are switched off in every channel: direct download, Mac App Store, iOS App Store
+/// and Setapp (owner decision, 17 Dec 2026). Setapp review guideline 7.1 and the EU reading of
+/// ePrivacy Art. 5(3) both need prior permission for them, and the App Store privacy labels say
+/// "Data Not Collected".
 ///
-/// Setapp builds send nothing. Setapp review guideline 7.1 bars sending data about a user without
-/// prior permission, so when the app's Info.plist says `SaneDistributionChannel = setapp` every call
-/// is a no-op: no request, and no "already sent" marker in UserDefaults. This is decided at run time
-/// from the Info.plist, because an app target's `SETAPP` compile flag never reaches this package.
-///
-/// ```swift
-/// Task.detached { await EventTracker.log("upsell_shown", app: "saneclick") }
-/// ```
+/// This type stays only so apps pinned to SaneUI keep compiling while they remove their calls.
+/// Every method does nothing: it makes no network request, writes nothing to UserDefaults and
+/// reads nothing. SaneUI itself no longer calls it. Do not add calls; remove the ones you find.
+@available(*, deprecated, message: "Usage events are off in every channel. Remove this call; it does nothing.")
 public enum EventTracker: Sendable {
-    private static let endpoint = "https://dist.saneapps.com/api/event"
-
-    /// Sends one prepared request. Tests swap this to observe requests without touching the network.
-    typealias Transport = @Sendable (URLRequest) async -> Void
-
-    static let networkTransport: Transport = { request in
-        _ = try? await URLSession.shared.data(for: request)
-    }
-
-    /// False in Setapp builds: they send no usage events and store no event markers.
-    /// Apps that keep their own once-only markers must check this before writing one.
+    /// Always false. Apps that keep their own once-only markers can check this, but should delete them.
     public static var sendsUsageEvents: Bool {
-        sendsUsageEvents(bundle: .main)
+        false
     }
 
-    static func sendsUsageEvents(bundle: Bundle) -> Bool {
-        LicenseService.runtimeDistributionChannel(bundle: bundle) != .setapp
-    }
-
-    /// Shared funnel events that stay aggregate-only.
+    /// Former funnel event names, kept so existing call sites still compile.
     public enum FunnelEvent: String, Sendable {
         case onboardingStarted = "onboarding_started"
         case onboardingCompleted = "onboarding_completed"
@@ -49,226 +30,24 @@ public enum EventTracker: Sendable {
         case firstValueAction = "first_value_action"
     }
 
-    /// Log a standard funnel event. Call from `Task.detached` so it never blocks the calling actor.
-    public static func log(_ event: FunnelEvent, app: String) async {
-        await log(event.rawValue, app: app)
-    }
+    /// Does nothing.
+    public static func log(_: FunnelEvent, app _: String) async {}
 
-    /// Log a standard funnel event once per local install.
-    ///
-    /// This stores only a local boolean marker. It does not create or send any user, device, or session ID.
-    public static func logOnce(
-        _ event: FunnelEvent,
-        app: String,
-        defaults: UserDefaults = .standard
-    ) async {
-        await logOnce(event.rawValue, app: app, defaults: defaults)
-    }
+    /// Does nothing. Writes no marker to `defaults`.
+    public static func logOnce(_: FunnelEvent, app _: String, defaults _: UserDefaults = .standard) async {}
 
-    /// Log an event once per local install.
-    ///
-    /// This stores only a local boolean marker. It does not create or send any user, device, or session ID.
-    public static func logOnce(
-        _ event: String,
-        app: String,
-        defaults: UserDefaults = .standard
-    ) async {
-        await logOnce(event, app: app, defaults: defaults, bundle: .main, transport: networkTransport)
-    }
+    /// Does nothing. Writes no marker to `defaults`.
+    public static func logOnce(_: String, app _: String, defaults _: UserDefaults = .standard) async {}
 
-    static func logOnce(
-        _ event: String,
-        app: String,
-        defaults: UserDefaults,
-        bundle: Bundle,
-        transport: Transport
-    ) async {
-        guard sendsUsageEvents(bundle: bundle) else {
-            logSkipped(event, app: app)
-            return
-        }
-        let key = onceKey(app: app, event: event)
-        guard !defaults.bool(forKey: key) else { return }
-        defaults.set(true, forKey: key)
-        await send(event, app: app, tier: nil, targetVersion: nil, targetBuild: nil, bundle: bundle, transport: transport)
-    }
+    /// Does nothing.
+    public static func log(_: String, app _: String) async {}
 
-    /// Log an event. Call from `Task.detached` so it never blocks the calling actor.
-    public static func log(_ event: String, app: String) async {
-        await log(event, app: app, tier: nil, targetVersion: nil, targetBuild: nil)
-    }
-
-    /// Log an event with privacy-safe aggregate dimensions for version adoption and update health.
+    /// Does nothing.
     public static func log(
-        _ event: String,
-        app: String,
-        tier: String? = nil,
-        targetVersion: String? = nil,
-        targetBuild: String? = nil
-    ) async {
-        await send(
-            event,
-            app: app,
-            tier: tier,
-            targetVersion: targetVersion,
-            targetBuild: targetBuild,
-            bundle: .main,
-            transport: networkTransport
-        )
-    }
-
-    static func send(
-        _ event: String,
-        app: String,
-        tier: String?,
-        targetVersion: String?,
-        targetBuild: String?,
-        bundle: Bundle,
-        transport: Transport
-    ) async {
-        guard sendsUsageEvents(bundle: bundle) else {
-            logSkipped(event, app: app)
-            return
-        }
-        var components = URLComponents(string: endpoint)
-        components?.queryItems = queryItems(for: telemetryPayload(
-            app: app,
-            event: event,
-            tier: tier,
-            targetVersion: targetVersion,
-            targetBuild: targetBuild,
-            appVersion: appVersion(bundle: bundle),
-            build: buildVersion(bundle: bundle),
-            channel: distributionChannel(bundle: bundle)
-        ))
-        guard let url = components?.url else { return }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 10
-        await transport(request)
-        eventLogger.debug("Event logged: \(event) for \(app)")
-    }
-
-    private static func logSkipped(_ event: String, app: String) {
-        eventLogger.notice(
-            "EventTracker skipped \(event, privacy: .public) for \(app, privacy: .public): Setapp build sends no usage data"
-        )
-    }
-
-    static func telemetryPayload(
-        app: String,
-        event: String,
-        tier: String?,
-        targetVersion: String?,
-        targetBuild: String?,
-        appVersion: String = appVersion(bundle: .main),
-        build: String = buildVersion(bundle: .main),
-        osVersion: String = osVersion(),
-        platform: String = platform(),
-        channel: String = distributionChannel(bundle: .main)
-    ) -> [String: String] {
-        var payload = [
-            "app": app,
-            "event": event,
-            "app_version": appVersion,
-            "build": build,
-            "os_version": osVersion,
-            "platform": platform,
-            "channel": channel
-        ]
-
-        if let resolvedTier = resolvedTier(explicitTier: tier, event: event) {
-            payload["tier"] = resolvedTier
-        }
-        if let targetVersion, !targetVersion.isEmpty {
-            payload["target_version"] = targetVersion
-        }
-        if let targetBuild, !targetBuild.isEmpty {
-            payload["target_build"] = targetBuild
-        }
-
-        return payload
-    }
-
-    static func queryItems(for payload: [String: String]) -> [URLQueryItem] {
-        payload
-            .sorted { $0.key < $1.key }
-            .map { URLQueryItem(name: $0.key, value: $0.value) }
-    }
-
-    static func onceKey(app: String, event: String) -> String {
-        let normalizedApp = app.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let normalizedEvent = event.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return "SaneApps.EventTracker.logged.\(normalizedApp).\(normalizedEvent)"
-    }
-
-    static func appVersion(bundle: Bundle) -> String {
-        (bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .nonEmpty ?? "unknown"
-    }
-
-    static func buildVersion(bundle: Bundle) -> String {
-        (bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .nonEmpty ?? "unknown"
-    }
-
-    static func osVersion() -> String {
-        let version = ProcessInfo.processInfo.operatingSystemVersion
-        return "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
-    }
-
-    static func platform() -> String {
-        #if os(macOS)
-            "macos"
-        #elseif os(iOS)
-            "ios"
-        #elseif os(tvOS)
-            "tvos"
-        #elseif os(watchOS)
-            "watchos"
-        #elseif os(visionOS)
-            "visionos"
-        #else
-            "unknown"
-        #endif
-    }
-
-    /// Reads the channel at run time. A `#if SETAPP` here never fired: Xcode does not pass an app
-    /// target's compile flags to Swift packages, so Setapp builds reported "direct".
-    static func distributionChannel(bundle: Bundle) -> String {
-        if LicenseService.runtimeDistributionChannel(bundle: bundle) == .setapp {
-            return "setapp"
-        }
-        return LicenseService.isRuntimeAppStoreBuild(bundle: bundle) ? "app_store" : "direct"
-    }
-
-    static func resolvedTier(explicitTier: String?, event: String) -> String? {
-        if let explicitTier = explicitTier?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-           !explicitTier.isEmpty {
-            return explicitTier
-        }
-
-        switch event {
-        case "license_activated":
-            return "pro"
-        case "new_free_user":
-            return "free"
-        default:
-            if event.hasSuffix("_pro") {
-                return "pro"
-            }
-            if event.hasSuffix("_free") {
-                return "free"
-            }
-            return nil
-        }
-    }
-}
-
-private extension String {
-    var nonEmpty: String? {
-        isEmpty ? nil : self
-    }
+        _: String,
+        app _: String,
+        tier _: String? = nil,
+        targetVersion _: String? = nil,
+        targetBuild _: String? = nil
+    ) async {}
 }
