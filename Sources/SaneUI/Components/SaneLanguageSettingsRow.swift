@@ -33,21 +33,24 @@ public struct SaneLanguageSettingsRow: View {
 
     private let bundle: Bundle
     private let labels: Labels
+    private let showsIcons: Bool
     private let openLanguageSettings: (() -> Void)?
 
     public init(
         bundle: Bundle = .main,
         labels: Labels = .default,
+        showsIcons: Bool = true,
         openLanguageSettings: (() -> Void)? = nil
     ) {
         self.bundle = bundle
         self.labels = labels
+        self.showsIcons = showsIcons
         self.openLanguageSettings = openLanguageSettings
     }
 
     public var body: some View {
-        CompactSection(labels.sectionTitle, icon: "globe", iconColor: SaneSettingsIconSemantic.content.color) {
-            CompactRow(labels.currentLanguageLabel, icon: "character.book.closed", iconColor: .white) {
+        CompactSection(labels.sectionTitle, icon: showsIcons ? "globe" : nil, iconColor: SaneSettingsIconSemantic.content.color) {
+            CompactRow(labels.currentLanguageLabel, icon: showsIcons ? "character.book.closed" : nil, iconColor: .white) {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
                         valueText(currentLanguageDisplayName)
@@ -68,6 +71,8 @@ public struct SaneLanguageSettingsRow: View {
             CompactDivider()
 
             SaneInlineHelp(canChangeLanguage ? labels.helperText : labels.singleLanguageHelperText)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
         }
     }
 

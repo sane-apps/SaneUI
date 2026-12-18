@@ -27,6 +27,7 @@ public enum ProUpsellWindow {
         let upsellView = ProUpsellView(feature: feature, licenseService: licenseService, onClose: { close() })
         let hostingView = NSHostingView(rootView: upsellView)
         hostingView.setContentHuggingPriority(.required, for: .vertical)
+        hostingView.safeAreaRegions = [] // the title bar is hidden, so leave no empty band for it
 
         let panel = UpsellPanel(
             contentRect: .zero,

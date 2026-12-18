@@ -159,12 +159,12 @@ public struct SaneFeedbackView: View {
             .padding(.vertical, 16)
         }
         #if os(macOS)
-        .frame(width: 540, height: 660)
+        .frame(width: 540, height: 580)
         #endif
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(SaneFeedbackCopy.title)
                     .font(.title3.weight(.semibold))
