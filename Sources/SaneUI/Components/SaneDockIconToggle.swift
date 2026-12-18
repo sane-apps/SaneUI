@@ -15,13 +15,20 @@ import SwiftUI
 public struct SaneDockIconToggle: View {
     @Binding private var showDockIcon: Bool
 
-    public init(showDockIcon: Binding<Bool>) {
+    private let icon: String?
+    private let iconColor: Color
+
+    public init(showDockIcon: Binding<Bool>, icon: String? = nil, iconColor: Color = .white) {
         _showDockIcon = showDockIcon
+        self.icon = icon
+        self.iconColor = iconColor
     }
 
     public var body: some View {
         CompactToggle(
             label: "Show app in Dock",
+            icon: icon,
+            iconColor: iconColor,
             isOn: Binding(
                 get: { showDockIcon },
                 set: { newValue in

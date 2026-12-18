@@ -150,12 +150,8 @@ public struct ProUpsellView<Feature: ProFeatureDescribing>: View {
                         .font(.system(size: 14))
                         .foregroundStyle(.white)
                 } else {
-                    Text(licenseService.displayPriceLabel)
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                        .foregroundStyle(Color.saneAccent)
-
-                    Text("One-time purchase")
-                        .font(.system(size: 14))
+                    Text("One-time purchase") // the button below carries the price
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                 }
 

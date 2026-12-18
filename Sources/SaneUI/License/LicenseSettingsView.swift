@@ -415,15 +415,7 @@ public struct LicenseSettingsView<Service: LicenseSettingsServiceProtocol>: View
     }
 
     private func statusBadge(title: String, color: Color) -> some View {
-        Text(title)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(
-                Capsule()
-                    .fill(color.opacity(0.15))
-            )
+        StatusBadge(title, color: color)
     }
 
     @ViewBuilder

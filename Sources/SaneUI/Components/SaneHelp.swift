@@ -44,7 +44,7 @@ public struct SaneInlineHelp: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.bottom, 4)
+            .padding(.bottom, 12)
             .accessibilityLabel(text)
             // Keep help readable even when a parent preview uses .disabled(true).
             .disabled(false)

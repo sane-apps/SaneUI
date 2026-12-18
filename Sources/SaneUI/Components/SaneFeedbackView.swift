@@ -153,13 +153,14 @@ public struct SaneFeedbackView: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 6)
                 }
+                .overlay(alignment: .bottom) { Divider() } // scrolled rows end at a line, not in mid-air
 
                 footer
             }
             .padding(.vertical, 16)
         }
         #if os(macOS)
-        .frame(width: 540, height: 580)
+        .frame(width: 540, height: 560)
         #endif
     }
 

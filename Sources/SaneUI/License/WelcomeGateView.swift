@@ -645,7 +645,7 @@ public struct WelcomeGateView: View {
                         removal: .move(edge: navigateForward ? .leading : .trailing).combined(with: .opacity)
                     ))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity) // tall pages must not push the controls down
             .clipped()
 
             HStack(spacing: 4) {
@@ -980,11 +980,11 @@ public struct WelcomeGateView: View {
             if !welcomeHighlights.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(welcomeHighlights.enumerated()), id: \.offset) { _, item in
-                        HStack(alignment: .top, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Image(systemName: item.icon)
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(saneAccentSoft)
-                                .frame(width: 14)
+                                .frame(width: 20)
                             Text(item.text)
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundStyle(.white)
@@ -992,15 +992,14 @@ public struct WelcomeGateView: View {
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
             }
 
             Text("This setup takes under 60 seconds.")
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(.white)
         }
-        .padding(32)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 24)
     }
 
     private var dontSkipPage: some View {
@@ -1271,7 +1270,6 @@ public struct WelcomeGateView: View {
                         ("3", "Done")
                     ]
                 )
-                .frame(maxWidth: .infinity, minHeight: 188, maxHeight: .infinity, alignment: .topLeading)
 
                 onboardingResultCard(
                     title: "After you enable",
@@ -1281,7 +1279,6 @@ public struct WelcomeGateView: View {
                         "DNS cache flushes automatically"
                     ]
                 )
-                .frame(maxWidth: .infinity, minHeight: 188, maxHeight: .infinity, alignment: .topLeading)
             }
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
@@ -1389,11 +1386,13 @@ public struct WelcomeGateView: View {
                     .font(.system(size: 26, weight: .bold, design: .serif))
                     .foregroundStyle(.white)
 
-                Text("Turn on only the access \(appName) needs for its optional workflows.")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                if permissionConfig.sections.contains(where: { $0.action != nil }) {
+                    Text("Turn on only the access \(appName) needs for its optional workflows.")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 VStack(spacing: 10) {
                     ForEach(Array(permissionConfig.sections.enumerated()), id: \.offset) { index, section in
@@ -1416,9 +1415,11 @@ public struct WelcomeGateView: View {
 
     private func permissionSection(_ section: WelcomeGatePermissionConfig.Section, isGranted: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(section.title)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
+            if section.title != permissionConfig.title {
+                Text(section.title)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
 
             ForEach(Array(section.bullets.enumerated()), id: \.offset) { _, bullet in
                 permissionLine(icon: bullet.icon, text: bullet.text)
@@ -1460,10 +1461,11 @@ public struct WelcomeGateView: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 16)
                 .fill(Color.white.opacity(0.05))
@@ -2019,7 +2021,7 @@ public struct WelcomeGateView: View {
                     Button(finalPrimaryButtonLabel) {
                         completeOnboarding()
                     }
-                    .buttonStyle(OnboardingPrimaryButtonStyle(cornerRadius: 10, horizontalPadding: 20, verticalPadding: 9))
+                    .buttonStyle(OnboardingPrimaryButtonStyle(horizontalPadding: 20))
                     .disabled(licenseService.isPurchasing)
                 }
             }
@@ -2140,7 +2142,7 @@ public struct WelcomeGateView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) // paired cards share one height
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
         .background(
@@ -2168,16 +2170,17 @@ public struct WelcomeGateView: View {
                         Circle()
                             .fill(saneAccentSoft)
                             .frame(width: 5, height: 5)
-                            .padding(.top, 5)
+                            .padding(.top, 6)
                         Text(bullet)
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(.white)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .frame(minHeight: 19, alignment: .top) // same row height as the numbered card
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) // paired cards share one height
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
         .background(
@@ -2324,7 +2327,7 @@ public struct WelcomeGateView: View {
     }
 
     private func permissionLine(icon: String, text: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 18))
                 .foregroundStyle(saneAccent)
@@ -2371,6 +2374,7 @@ private struct PromisePillarCard: View {
             Image(systemName: icon)
                 .font(.system(size: 30))
                 .foregroundStyle(color)
+                .frame(height: 34)
             Text(title)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.white)
@@ -2389,6 +2393,7 @@ private struct PromisePillarCard: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, minHeight: 188, alignment: .top)
         .padding(.vertical, 12)

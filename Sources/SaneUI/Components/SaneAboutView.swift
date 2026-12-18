@@ -336,7 +336,7 @@
                                         .font(.system(size: 14, design: .monospaced))
                                         .foregroundStyle(.white)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 12)
+                                        .padding(.horizontal, 14)
                                         .padding(.vertical, 10)
                                         .textSelection(.enabled)
                                 }

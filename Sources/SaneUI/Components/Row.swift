@@ -56,7 +56,7 @@ public struct CompactRow<Content: View>: View {
                 Image(systemName: icon)
                     .font(.system(size: SaneTypography.bodySize, weight: .semibold))
                     .foregroundStyle(iconColor)
-                    .frame(width: 24)
+                    .frame(width: 24, height: 16) // same row height for every symbol
             }
             Text(label)
                 .font(SaneTypography.label)
@@ -104,7 +104,7 @@ public struct CompactToggle: View {
                 Image(systemName: icon)
                     .font(.system(size: SaneTypography.bodySize, weight: .semibold))
                     .foregroundStyle(iconColor)
-                    .frame(width: 24)
+                    .frame(width: 24, height: 16) // same row height for every symbol
             }
             Text(label)
                 .font(SaneTypography.label)
@@ -152,7 +152,7 @@ public struct CompactDivider: View {
     public var body: some View {
         Divider()
             .overlay(Color.white.opacity(0.18))
-            .padding(.leading, 14)
+            .padding(.horizontal, 14) // lines up with the row icon and the trailing control
     }
 }
 

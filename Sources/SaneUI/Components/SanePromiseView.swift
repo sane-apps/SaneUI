@@ -128,6 +128,7 @@ public struct SanePillarCard: View {
             Image(systemName: icon)
                 .font(.system(size: 28))
                 .foregroundStyle(color)
+                .frame(height: 34)
             Text(title)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.white)

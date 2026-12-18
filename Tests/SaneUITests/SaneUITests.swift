@@ -608,7 +608,7 @@ struct ReadableHelpStandardTests {
             )
 
             #expect(source.contains(".padding(.horizontal, 14)"))
-            #expect(source.contains(".padding(.bottom, 4)"))
+            #expect(source.contains(".padding(.bottom, 12)"))
         }
 
         @Test("Settings sidebar uses deterministic button selection")

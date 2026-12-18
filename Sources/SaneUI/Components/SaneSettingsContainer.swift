@@ -11,7 +11,7 @@ private enum SaneSettingsWindowMetrics {
     static let minHeight: CGFloat = 400
     static let idealHeight: CGFloat = 600
     static let maxHeight: CGFloat = 760
-    static let sidebarIdealWidth: CGFloat = 180
+    static let sidebarIdealWidth: CGFloat = 192
 }
 
 /// A tab definition for `SaneSettingsContainer`.
@@ -115,6 +115,7 @@ public struct SaneSettingsContainer<Tab: SaneSettingsTab, Detail: View>: View {
             Rectangle()
                 .fill(Color.white.opacity(0.12))
                 .frame(width: 1)
+                .ignoresSafeArea() // reaches the top edge, like the sidebar colour beside it
             detail(selection.wrappedValue ?? defaultTab)
                 .environment(\.font, SaneTypography.body)
                 .environment(\.controlSize, .regular)

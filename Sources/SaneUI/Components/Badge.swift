@@ -99,6 +99,7 @@ public struct ActionButton: View {
         HStack(spacing: 4) {
             if let icon {
                 Image(systemName: icon)
+                    .frame(height: 16) // tall symbols must not stretch the button
             }
             Text(title)
         }
@@ -210,7 +211,7 @@ public struct SaneActionButtonStyle: ButtonStyle {
                 .frame(maxWidth: expandsHorizontally ? .infinity : nil, alignment: .leading)
                 .fixedSize(horizontal: !expandsHorizontally, vertical: false)
                 .padding(.horizontal, compact ? 10 : 14)
-                .padding(.vertical, compact ? 6 : 8)
+                .padding(.vertical, 8)
                 .background(
                     SaneGlassCapsuleBackground(
                         tint: tint,

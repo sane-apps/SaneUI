@@ -159,12 +159,20 @@
         @State private var launchAtLogin = false
         @State private var statusMessage: String?
 
-        public init() {}
+        private let icon: String?
+        private let iconColor: Color
+
+        public init(icon: String? = nil, iconColor: Color = .white) {
+            self.icon = icon
+            self.iconColor = iconColor
+        }
 
         public var body: some View {
             Group {
                 CompactToggle(
                     label: "Start automatically at login",
+                    icon: icon,
+                    iconColor: iconColor,
                     isOn: Binding(
                         get: { launchAtLogin },
                         set: { newValue in

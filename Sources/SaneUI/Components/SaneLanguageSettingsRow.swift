@@ -71,8 +71,7 @@ public struct SaneLanguageSettingsRow: View {
             CompactDivider()
 
             SaneInlineHelp(canChangeLanguage ? labels.helperText : labels.singleLanguageHelperText)
-                .padding(.top, 10)
-                .padding(.bottom, 6)
+                .padding(.top, 12)
         }
     }
 

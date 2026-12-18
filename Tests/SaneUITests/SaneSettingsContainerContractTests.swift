@@ -35,6 +35,23 @@ import Testing
             #expect(narrow.height >= wide.height + 20)
         }
 
+        @Test("Symbols of any height leave rows, buttons and cards the same height")
+        @MainActor
+        func symbolsDoNotChangeControlHeights() {
+            func height(_ view: some View) -> CGFloat {
+                NSHostingView(rootView: view.fixedSize()).fittingSize.height
+            }
+            // ladybug and key.fill are taller than link
+            for icon in ["ladybug", "key.fill"] {
+                #expect(height(CompactRow("Row", icon: icon) { Text("Value") }) == height(CompactRow("Row", icon: "link") { Text("Value") }))
+                #expect(height(ActionButton("Open", icon: icon) {}) == height(ActionButton("Open") {}))
+                #expect(height(CompactSection("Title", icon: icon) { Text("Body") }) == height(CompactSection("Title") { Text("Body") }))
+            }
+            #expect(height(Button("Remove") {}.buttonStyle(SaneActionButtonStyle(compact: true))) == height(Button("Remove") {}.buttonStyle(SaneActionButtonStyle())))
+            #expect(height(SanePillarCard(icon: "bolt.fill", color: .yellow, title: "Power", lines: ["One"]))
+                == height(SanePillarCard(icon: "heart.fill", color: .red, title: "Love", lines: ["One"])))
+        }
+
         @Test("Upgrade and licence sheets keep the close button in the corner, not on its own empty row")
         func licenceSheetsHaveNoEmptyHeaderRow() throws {
             for file in ["ProUpsellView", "LicenseEntryView"] {
