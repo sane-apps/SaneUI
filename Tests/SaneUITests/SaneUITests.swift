@@ -2609,6 +2609,64 @@ struct SaneFeedbackCopyTests {
         #expect(SaneFeedbackCopy.mediaInstruction.contains("file-sharing link"))
     }
 
+    @Test("Setapp report copy names the support email and never GitHub")
+    func setappReportCopyUsesEmail() {
+        let copy = [
+            SaneFeedbackCopy.subtitle(channel: .setapp),
+            SaneFeedbackCopy.privacyLine(channel: .setapp),
+            SaneFeedbackCopy.mediaInstruction(channel: .setapp),
+            SaneFeedbackCopy.reportButtonTitle(channel: .setapp)
+        ]
+        #expect(SaneFeedbackCopy.reportsByEmail(channel: .setapp))
+        #expect(copy.allSatisfy { !$0.localizedCaseInsensitiveContains("github") && !$0.contains("http") })
+        #expect(copy[0].contains("hi@saneapps.com"))
+        #expect(copy[1].contains("hi@saneapps.com"))
+    }
+
+    @Test("Direct and App Store report copy is unchanged", arguments: [SaneDistributionChannel.direct, .appStore])
+    func otherChannelsKeepGitHubReport(channel: SaneDistributionChannel) {
+        #expect(!SaneFeedbackCopy.reportsByEmail(channel: channel))
+        #expect(SaneFeedbackCopy.subtitle(channel: channel)
+            == "Describe the problem. Diagnostics are copied for GitHub, and selected media is prepared in a local folder.")
+        #expect(SaneFeedbackCopy.privacyLine(channel: channel)
+            == "Nothing is sent automatically. GitHub issues are public. Email sensitive reports to hi@saneapps.com.")
+        #expect(SaneFeedbackCopy.mediaInstruction(channel: channel)
+            == "After GitHub opens, drag prepared files into the issue. For large videos, paste a file-sharing link.")
+        #expect(SaneFeedbackCopy.reportButtonTitle(channel: channel) == "Report")
+        #expect(SaneAboutViewPolicy.showsExternalLinks(channel: channel))
+    }
+
+    @Test("Setapp report opens a mail draft to support with the details filled in")
+    func setappReportBuildsMailDraft() throws {
+        let report = SaneDiagnosticReport(
+            appName: "SaneHosts", appVersion: "1.1.30", buildNumber: "1133", platformDescription: "macOS 27.3",
+            deviceDescription: "Mac", recentLogs: [], settingsSummary: "", collectedAt: Date(timeIntervalSince1970: 0)
+        )
+        let url = try #require(report.supportEmailURL(title: "A + B & C", userDescription: "A + B & C\nsecond line"))
+        #expect(url.absoluteString.hasPrefix("mailto:hi@saneapps.com?subject="))
+        #expect(url.absoluteString.contains("A%20%2B%20B%20%26%20C"))
+        #expect(!url.absoluteString.localizedCaseInsensitiveContains("github"))
+
+        let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(items.first?.value == "SaneHosts problem: A + B & C")
+        let body = try #require(items.last?.value)
+        #expect(body.contains("second line"))
+        #expect(body.contains("SaneHosts 1.1.30 (1133)"))
+        #expect(body.contains("Press Cmd+V below"))
+        #expect(!report.toMarkdown(userDescription: "x").localizedCaseInsensitiveContains("github"))
+    }
+
+    @Test("Licence website buttons and the no-diagnostics fallback follow the channel")
+    func licenceButtonsFollowChannel() throws {
+        let source = try String(
+            contentsOf: saneUIPackageRootURL()
+                .appendingPathComponent("Sources/SaneUI/Components/SaneAboutView.swift"),
+            encoding: .utf8
+        )
+        #expect(source.contains("if SaneAboutViewPolicy.showsExternalLinks() {\n                                        CompactRow(labels.licenseSourceLabel)"))
+        #expect(source.contains("if !SaneAboutViewPolicy.showsExternalLinks() {\n                openURL(SaneDiagnosticReport.supportEmailURL("))
+    }
+
     @Test("Feedback view exposes media attachment workflow")
     func feedbackViewExposesMediaAttachments() throws {
         let source = try String(
@@ -2620,7 +2678,7 @@ struct SaneFeedbackCopyTests {
         #expect(source.contains("Photos and Videos"))
         #expect(source.contains("NSOpenPanel"))
         #expect(source.contains("prepareAttachmentPackage"))
-        #expect(source.contains("SaneFeedbackCopy.mediaInstruction"))
+        #expect(source.contains("SaneFeedbackCopy.mediaInstruction(channel: channel)"))
         #expect(source.contains("reportErrorMessage"))
         #expect(!source.contains("try? Self.prepareAttachmentPackage"))
         #expect(source.contains("if selectedAttachmentURLs.isEmpty {\n                dismiss()"))

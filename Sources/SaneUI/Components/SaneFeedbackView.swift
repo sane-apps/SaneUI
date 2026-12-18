@@ -8,6 +8,33 @@ enum SaneFeedbackCopy {
     static let subtitle = "Describe the problem. Diagnostics are copied for GitHub, and selected media is prepared in a local folder."
     static let privacyLine = "Nothing is sent automatically. GitHub issues are public. Email sensitive reports to hi@saneapps.com."
     static let mediaInstruction = "After GitHub opens, drag prepared files into the issue. For large videos, paste a file-sharing link."
+
+    static let supportEmail = "hi@saneapps.com"
+
+    /// Setapp forbids leading customers outside Setapp, but leaves support email to the developer.
+    /// So Setapp builds report by email and never mention GitHub. Every other build keeps the copy above.
+    static func reportsByEmail(channel: SaneDistributionChannel) -> Bool {
+        channel == .setapp
+    }
+
+    static func subtitle(channel: SaneDistributionChannel) -> String {
+        guard reportsByEmail(channel: channel) else { return subtitle }
+        return "Describe the problem. Email Report opens a draft to \(supportEmail) and copies the diagnostics for you to paste in."
+    }
+
+    static func privacyLine(channel: SaneDistributionChannel) -> String {
+        guard reportsByEmail(channel: channel) else { return privacyLine }
+        return "Nothing is sent until you send the email. It goes only to \(supportEmail)."
+    }
+
+    static func mediaInstruction(channel: SaneDistributionChannel) -> String {
+        guard reportsByEmail(channel: channel) else { return mediaInstruction }
+        return "After the email opens, drag the prepared files into it. For large videos, paste a file-sharing link."
+    }
+
+    static func reportButtonTitle(channel: SaneDistributionChannel) -> String {
+        reportsByEmail(channel: channel) ? "Email Report" : "Report"
+    }
 }
 
 /// In-app issue reporting view with diagnostic log collection.
@@ -24,6 +51,7 @@ public struct SaneFeedbackView: View {
     /// Optional extra line items describing what gets attached (app-specific).
     /// Default items (version, hardware, logs, settings) are always shown.
     private let extraAttachments: [(icon: String, label: String)]
+    private let channel = LicenseService.runtimeDistributionChannel() ?? .direct
 
     @State private var issueDescription = ""
     @State private var selectedAttachmentURLs: [URL] = []
@@ -127,7 +155,7 @@ public struct SaneFeedbackView: View {
                                         .controlSize(.small)
                                     }
                                     CompactDivider()
-                                    CompactRow(SaneFeedbackCopy.mediaInstruction, icon: "arrow.up.doc", iconColor: .orange) {
+                                    CompactRow(SaneFeedbackCopy.mediaInstruction(channel: channel), icon: "arrow.up.doc", iconColor: .orange) {
                                         EmptyView()
                                     }
                                 }
@@ -144,7 +172,7 @@ public struct SaneFeedbackView: View {
 
                         CompactSection("Privacy", icon: "lock.shield", iconColor: .green) {
                             CompactRow(
-                                SaneFeedbackCopy.privacyLine,
+                                SaneFeedbackCopy.privacyLine(channel: channel),
                                 icon: "checkmark.shield",
                                 iconColor: .green
                             ) { EmptyView() }
@@ -171,7 +199,7 @@ public struct SaneFeedbackView: View {
                 Text(SaneFeedbackCopy.title)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
-                Text(SaneFeedbackCopy.subtitle)
+                Text(SaneFeedbackCopy.subtitle(channel: channel))
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.white)
             }
@@ -222,7 +250,7 @@ public struct SaneFeedbackView: View {
                         .controlSize(.small)
                         .padding(.horizontal, 8)
                 } else {
-                    Text("Report")
+                    Text(SaneFeedbackCopy.reportButtonTitle(channel: channel))
                 }
             }
             .buttonStyle(SaneActionButtonStyle(prominent: true))
@@ -267,12 +295,12 @@ public struct SaneFeedbackView: View {
             let report = await diagnosticsService.collectDiagnostics()
             await MainActor.run {
                 collectingAction = nil
-                openInGitHub(report: report)
+                openReport(report)
             }
         }
     }
 
-    private func openInGitHub(report: SaneDiagnosticReport) {
+    private func openReport(_ report: SaneDiagnosticReport) {
         reportErrorMessage = nil
 
         if !selectedAttachmentURLs.isEmpty {
@@ -300,6 +328,11 @@ public struct SaneFeedbackView: View {
 
         let firstLine = issueDescription.components(separatedBy: .newlines).first ?? ""
         let title = String(firstLine.prefix(60))
+        if SaneFeedbackCopy.reportsByEmail(channel: channel) {
+            openInEmail(report: report, title: title)
+            return
+        }
+
         if let url = report.gitHubIssueURL(
             title: title,
             userDescription: issueDescription,
@@ -309,6 +342,22 @@ public struct SaneFeedbackView: View {
             if selectedAttachmentURLs.isEmpty {
                 dismiss()
             }
+        }
+    }
+
+    private func openInEmail(report: SaneDiagnosticReport, title: String) {
+        SanePlatform.copyToPasteboard(report.toMarkdown(userDescription: issueDescription))
+        guard let url = report.supportEmailURL(title: title, userDescription: issueDescription) else { return }
+        #if os(macOS)
+            guard NSWorkspace.shared.open(url) else {
+                reportErrorMessage = "No email app opened. The report is copied. Paste it into an email to \(SaneFeedbackCopy.supportEmail)."
+                return
+            }
+        #else
+            SanePlatform.open(url)
+        #endif
+        if selectedAttachmentURLs.isEmpty {
+            dismiss()
         }
     }
 

@@ -192,6 +192,41 @@ public extension SaneDiagnosticReport {
     }
 }
 
+// MARK: - Support Email URL (Setapp builds)
+
+extension SaneDiagnosticReport {
+    /// A draft to SaneApps support. The full diagnostics go to the clipboard, because mail links have length limits.
+    func supportEmailURL(title: String, userDescription: String) -> URL? {
+        let trimmed = userDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        let description = trimmed.count > 600
+            ? String(trimmed.prefix(600)) + "... (the full text is in the copied diagnostics)"
+            : trimmed
+        let body = """
+        \(description)
+
+        App: \(appName) \(appVersion) (\(buildNumber))
+        OS: \(platformDescription)
+        Device: \(deviceDescription)
+
+        The full diagnostics are on your clipboard. Press Cmd+V below to paste them.
+
+
+        """
+        return Self.supportEmailURL(subject: "\(appName) problem: \(title)", body: body)
+    }
+
+    static func supportEmailURL(subject: String, body: String? = nil) -> URL? {
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = SaneFeedbackCopy.supportEmail
+        components.queryItems = [URLQueryItem(name: "subject", value: subject)]
+            + (body.map { [URLQueryItem(name: "body", value: $0.replacingOccurrences(of: "\n", with: "\r\n"))] } ?? [])
+        // Some mail apps read a bare "+" as a space.
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url
+    }
+}
+
 // MARK: - SaneDiagnosticsService
 
 /// Shared diagnostics collector for all SaneApps.
