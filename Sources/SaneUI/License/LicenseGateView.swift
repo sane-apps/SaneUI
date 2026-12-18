@@ -80,12 +80,19 @@ public struct LicenseGateView: View {
     // MARK: - Gate View
 
     private var gateView: some View {
+        card {
+            gateHeader
+            purchaseActions
+        }
+    }
+
+    /// Both steps sit on the same card, so the window does not change its look between them.
+    private func card(@ViewBuilder content: () -> some View) -> some View {
         VStack {
             Spacer(minLength: 18)
 
             VStack(spacing: 22) {
-                gateHeader
-                purchaseActions
+                content()
             }
             .padding(.horizontal, 34)
             .padding(.vertical, 28)
@@ -113,8 +120,10 @@ public struct LicenseGateView: View {
                 .shadow(color: Color.saneAccent.opacity(0.3), radius: 12)
 
             Text(directSupport?.freeAppTitle ?? "Your 14-day trial has ended")
-                .font(.system(size: 32, weight: .bold))
+                .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
             Text(expiredDetail
                 ?? directSupport?.freeAppDetail
@@ -151,10 +160,9 @@ public struct LicenseGateView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
                 }
             }
-            .buttonStyle(SaneActionButtonStyle(prominent: true))
+            .buttonStyle(SaneActionButtonStyle(prominent: true, expandsHorizontally: true))
             .controlSize(.large)
             .disabled(licenseService.isPurchasing || licenseService.usesSetappPurchase)
 
@@ -164,7 +172,7 @@ public struct LicenseGateView: View {
                  ? "This Setapp build unlocks through Setapp."
                  : (licenseService.usesAppStorePurchase
                      ? "One-time in-app purchase"
-                     : "\(licenseService.displayPriceLabel) \u{00B7} One-time purchase \u{00B7} Lifetime updates"))
+                     : directTerms))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
@@ -178,7 +186,7 @@ public struct LicenseGateView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: 280)
+        .frame(width: 300)
     }
 
     @ViewBuilder
@@ -206,7 +214,7 @@ public struct LicenseGateView: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(SaneActionButtonStyle())
+                .buttonStyle(SaneActionButtonStyle(expandsHorizontally: true))
                 .controlSize(.small)
                 .disabled(licenseService.isPurchasing)
 
@@ -227,7 +235,7 @@ public struct LicenseGateView: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(SaneActionButtonStyle())
+                .buttonStyle(SaneActionButtonStyle(expandsHorizontally: true))
                 .controlSize(.small)
 
                 if allowsContinueWithoutPurchase {
@@ -247,7 +255,7 @@ public struct LicenseGateView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(SaneActionButtonStyle())
+        .buttonStyle(SaneActionButtonStyle(expandsHorizontally: true))
         .controlSize(.small)
         .accessibilityIdentifier("license-gate-not-now")
     }
@@ -261,13 +269,19 @@ public struct LicenseGateView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(SaneActionButtonStyle())
+        .buttonStyle(SaneActionButtonStyle(expandsHorizontally: true))
         .controlSize(.small)
     }
 
     private var directSupport: SaneDirectSupportCopy? {
         guard donationURL != nil else { return nil }
         return SaneDirectSupportCopy.current
+    }
+
+    /// The buy button already shows the price; a support button does not.
+    private var directTerms: String {
+        let terms = "One-time purchase \u{00B7} Lifetime updates"
+        return directSupport == nil ? terms : "\(licenseService.displayPriceLabel) \u{00B7} \(terms)"
     }
 
     private var primaryPurchaseLabel: String {
@@ -283,9 +297,7 @@ public struct LicenseGateView: View {
     // MARK: - Key Entry View
 
     private var keyEntryView: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
+        card {
             Image(systemName: "key.fill")
                 .font(.system(size: 48))
                 .foregroundStyle(Color.saneAccent)
@@ -339,10 +351,7 @@ public struct LicenseGateView: View {
                 .buttonStyle(SaneActionButtonStyle(prominent: true))
                 .disabled(licenseKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || licenseService.isValidating)
             }
-
-            Spacer()
         }
-        .padding(32)
     }
 
     // MARK: - Success View
