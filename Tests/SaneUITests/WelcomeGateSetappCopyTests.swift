@@ -25,15 +25,17 @@ import Vision
 
         // MARK: - Copy functions
 
-        @Test("Direct and App Store copy is unchanged")
-        func directCopyUnchanged() {
+        @Test("Direct and App Store copy fits paid and free apps")
+        func directCopyFitsPaidAndFreeApps() {
+            #expect(WelcomeGateCopy.walkthroughDetail(appName: "SaneHosts")
+                == "See how SaneHosts works, what's included,\nand what stays on your device.")
             for channel in [SaneDistributionChannel.direct, .appStore] {
-                #expect(SanePromiseView.loveLines(for: channel)
+                #expect(SanePromiseView.loveLines(for: channel, isFree: true)
+                    == ["Built to serve you.", "Free. Every feature included.", "No subscriptions. No ads."])
+                #expect(SanePromiseView.loveLines(for: channel, isFree: false)
                     == ["Built to serve you.", "Pay once, yours forever.", "No subscriptions. No ads."])
-                #expect(WelcomeGateCopy.walkthroughDetail(appName: "SaneHosts", channel: channel)
-                    == "See how SaneHosts works, what your trial includes,\nand what stays on your device.")
                 #expect(WelcomeGateCopy.activatedTitle(channel: channel, usesDonationSupport: false, isTrialActive: false)
-                    == "Purchase Complete")
+                    == "You're all set")
                 #expect(WelcomeGateCopy.activatedTitle(channel: channel, usesDonationSupport: false, isTrialActive: true)
                     == "Enjoy Your Trial")
                 #expect(WelcomeGateCopy.activatedTitle(channel: channel, usesDonationSupport: true, isTrialActive: false)
@@ -43,10 +45,10 @@ import Vision
 
         @Test("Setapp copy is neutral")
         func setappCopyNeutral() {
-            let lines = SanePromiseView.loveLines(for: .setapp)
+            let lines = SanePromiseView.loveLines(for: .setapp, isFree: true)
             #expect(lines == ["Built to serve you.", "Every feature included.", "No ads."])
             var texts = lines
-            texts.append(WelcomeGateCopy.walkthroughDetail(appName: "SaneHosts", channel: .setapp))
+            texts.append(WelcomeGateCopy.walkthroughDetail(appName: "SaneHosts"))
             for trial in [false, true] {
                 texts.append(WelcomeGateCopy.activatedTitle(channel: .setapp, usesDonationSupport: false, isTrialActive: trial))
             }

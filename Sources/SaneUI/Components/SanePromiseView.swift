@@ -46,9 +46,16 @@ public struct SanePromiseView: View {
     /// The Love pillar's lines for a distribution channel.
     ///
     /// Direct and App Store builds are one-time purchases, so they keep "Pay once" and "No subscriptions".
+    /// Free apps set `SANEAPPS_OPEN_SOURCE` at launch and never mention paying.
     /// Setapp is a subscription service, so that build makes no price or subscription claim.
-    public static func loveLines(for channel: SaneDistributionChannel) -> [String] {
-        switch channel {
+    public static func loveLines(
+        for channel: SaneDistributionChannel,
+        isFree: Bool = UserDefaults.standard.bool(forKey: "SANEAPPS_OPEN_SOURCE")
+    ) -> [String] {
+        if isFree, channel != .setapp {
+            return ["Built to serve you.", "Free. Every feature included.", "No subscriptions. No ads."]
+        }
+        return switch channel {
         case .setapp:
             ["Built to serve you.", "Every feature included.", "No ads."]
         case .direct, .appStore:

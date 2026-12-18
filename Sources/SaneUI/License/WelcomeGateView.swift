@@ -14,6 +14,8 @@ enum WelcomeGateCopy {
             "Useful Finder actions, one right-click away"
         case "sanevideo":
             "Record, polish, and export in one local workflow"
+        case "sanesales":
+            "Revenue, orders, and products in one place"
         default:
             "Capture, find, and paste in seconds"
         }
@@ -27,6 +29,8 @@ enum WelcomeGateCopy {
             "Set it once, then useful Finder actions stay one right-click away."
         case "sanevideo":
             "Record, polish, and export with every local creator tool included."
+        case "sanesales":
+            "Go deeper with longer history, exports, widgets, and product comparisons."
         default:
             "Set once, then copy/paste stays clean and consistent."
         }
@@ -37,18 +41,14 @@ enum WelcomeGateCopy {
         case "sanehosts": "Advanced Features"
         case "saneclick": "More Finder Actions"
         case "sanevideo": "Creator Tools"
+        case "sanesales": "Deeper Sales Tools"
         default: "Power Features"
         }
     }
 
-    /// Page 2 line. Setapp customers never see a trial, so that build names what is included instead.
-    static func walkthroughDetail(appName: String, channel: SaneDistributionChannel) -> String {
-        switch channel {
-        case .setapp:
-            "See how \(appName) works, what's included,\nand what stays on your device."
-        case .direct, .appStore:
-            "See how \(appName) works, what your trial includes,\nand what stays on your device."
-        }
+    /// Page 2 line. Most of our apps are free, so it never promises a trial.
+    static func walkthroughDetail(appName: String) -> String {
+        "See how \(appName) works, what's included,\nand what stays on your device."
     }
 
     /// Final-page title once access is unlocked. Setapp access is a membership, not a purchase.
@@ -60,7 +60,8 @@ enum WelcomeGateCopy {
         if channel == .setapp || usesDonationSupport {
             return "You're all set"
         }
-        return isTrialActive ? "Enjoy Your Trial" : "Purchase Complete"
+        // Free App Store apps reach this page too, so it never claims a purchase.
+        return isTrialActive ? "Enjoy Your Trial" : "You're all set"
     }
 
     static func proSubtitle(appSlug: String) -> String {
@@ -71,6 +72,8 @@ enum WelcomeGateCopy {
             "OCR, PDFs, images, folders, and more"
         case "sanevideo":
             "Captions, templates, smart polish, and flexible export"
+        case "sanesales":
+            "Trends, full history, CSV export, and widgets"
         default:
             "Automation, privacy, and control"
         }
@@ -1014,7 +1017,7 @@ public struct WelcomeGateView: View {
                 .font(.system(size: 28, weight: .bold, design: .serif))
                 .foregroundStyle(.white)
 
-            Text(WelcomeGateCopy.walkthroughDetail(appName: appName, channel: licenseService.distributionChannel))
+            Text(WelcomeGateCopy.walkthroughDetail(appName: appName))
                 .font(.system(size: 17))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)

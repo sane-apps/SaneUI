@@ -51,6 +51,19 @@ private final class UnavailableKeychainService: KeychainServiceProtocol, @unchec
     func delete(_ key: String) throws { throw UnavailableKeychainError() }
 }
 
+@Test("SaneSales welcome copy is about sales, not the clipboard")
+func saneSalesOnboardingCopyIsAboutSales() {
+    let copy = [
+        WelcomeGateCopy.coreSubtitle(appSlug: "sanesales"),
+        WelcomeGateCopy.proLead(appSlug: "sanesales"),
+        WelcomeGateCopy.proTitle(appSlug: "sanesales"),
+        WelcomeGateCopy.proSubtitle(appSlug: "sanesales")
+    ]
+    #expect(copy[0] == "Revenue, orders, and products in one place")
+    #expect(copy[2] == "Deeper Sales Tools")
+    #expect(!copy.contains { $0.localizedCaseInsensitiveContains("paste") || $0.localizedCaseInsensitiveContains("capture") })
+}
+
 @Test("SaneVideo onboarding copy describes video creation instead of clipboard behavior")
 func saneVideoOnboardingCopyUsesVideoSemantics() {
     #expect(WelcomeGateCopy.coreSubtitle(appSlug: "sanevideo") == "Record, polish, and export in one local workflow")
