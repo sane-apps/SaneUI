@@ -193,35 +193,42 @@
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 CompactSection("Links") {
-                    CompactRow(primaryAction?.title ?? labels.githubButtonTitle, icon: "link") {
-                        ActionButton("Open", icon: "arrow.up.right", style: .secondary) {
-                            openURL(primaryAction?.url ?? SaneAboutViewPolicy.repositoryURL(githubRepo: githubRepo))
+                    // Setapp review: no links that lead users outside Setapp
+                    // (GitHub, saneapps.com, Issues). Keep in-app rows only.
+                    let showsExternalLinks = SaneAboutViewPolicy.showsExternalLinks()
+                    if showsExternalLinks {
+                        CompactRow(primaryAction?.title ?? labels.githubButtonTitle, icon: "link") {
+                            ActionButton("Open", icon: "arrow.up.right", style: .secondary) {
+                                openURL(primaryAction?.url ?? SaneAboutViewPolicy.repositoryURL(githubRepo: githubRepo))
+                            }
                         }
-                    }
-                    CompactDivider()
-                    CompactRow(labels.moreAppsButtonTitle, icon: "square.grid.2x2") {
-                        ActionButton("Open", icon: "arrow.up.right", style: .secondary) {
-                            openURL(SaneAboutViewPolicy.moreAppsURL)
+                        CompactDivider()
+                        CompactRow(labels.moreAppsButtonTitle, icon: "square.grid.2x2") {
+                            ActionButton("Open", icon: "arrow.up.right", style: .secondary) {
+                                openURL(SaneAboutViewPolicy.moreAppsURL)
+                            }
                         }
+                        CompactDivider()
                     }
                     if !licenses.isEmpty {
-                        CompactDivider()
                         CompactRow(labels.licensesButtonTitle, icon: "doc.text") {
                             ActionButton("View", icon: "doc.text", style: .secondary) {
                                 activeSheet = .licenses
                             }
                         }
+                        CompactDivider()
                     }
-                    CompactDivider()
                     CompactRow(labels.reportBugButtonTitle, icon: "ladybug") {
                         ActionButton("Report", icon: "ladybug", style: .secondary) {
                             openBugReporter()
                         }
                     }
-                    CompactDivider()
-                    CompactRow(supportAction?.title ?? labels.viewIssuesButtonTitle, icon: "arrow.up.right.square") {
-                        ActionButton("Open", icon: "arrow.up.right", style: .secondary) {
-                            openURL(supportAction?.url ?? SaneAboutViewPolicy.issuesURL(githubRepo: githubRepo))
+                    if showsExternalLinks {
+                        CompactDivider()
+                        CompactRow(supportAction?.title ?? labels.viewIssuesButtonTitle, icon: "arrow.up.right.square") {
+                            ActionButton("Open", icon: "arrow.up.right", style: .secondary) {
+                                openURL(supportAction?.url ?? SaneAboutViewPolicy.issuesURL(githubRepo: githubRepo))
+                            }
                         }
                     }
                     if SaneAboutViewPolicy.showsDonate(), let support = SaneDirectSupportCopy.current {
@@ -368,6 +375,16 @@
         static func showsDonate(bundle: Bundle = .main) -> Bool {
             let channel = LicenseService.runtimeDistributionChannel(bundle: bundle) ?? .direct
             return channel == .direct
+        }
+
+        /// Setapp's review guidelines forbid leading users outside Setapp,
+        /// so Setapp builds hide the GitHub, More Apps and Issues rows.
+        static func showsExternalLinks(channel: SaneDistributionChannel) -> Bool {
+            channel != .setapp
+        }
+
+        static func showsExternalLinks(bundle: Bundle = .main) -> Bool {
+            showsExternalLinks(channel: LicenseService.runtimeDistributionChannel(bundle: bundle) ?? .direct)
         }
 
         static func showsSupportSection(channel: SaneDistributionChannel) -> Bool {

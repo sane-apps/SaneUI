@@ -2475,6 +2475,13 @@ struct SaneAboutViewPolicyTests {
         #expect(SaneAboutViewPolicy.showsSupportSection(usesAppStoreBuild: false))
     }
 
+    @Test("Setapp builds hide links that leave Setapp")
+    func setappBuildHidesExternalLinks() {
+        #expect(!SaneAboutViewPolicy.showsExternalLinks(channel: .setapp))
+        #expect(SaneAboutViewPolicy.showsExternalLinks(channel: .direct))
+        #expect(SaneAboutViewPolicy.showsExternalLinks(channel: .appStore))
+    }
+
     @Test("Setapp builds hide support section")
     func setappBuildHidesSupportSection() {
         #expect(!SaneAboutViewPolicy.showsSupportSection(channel: .setapp))
