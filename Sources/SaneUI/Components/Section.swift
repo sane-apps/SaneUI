@@ -46,6 +46,7 @@ public struct CompactSection<Content: View>: View {
                     Image(systemName: icon)
                         .font(.system(size: SaneTypography.bodySize, weight: .semibold))
                         .foregroundStyle(iconColor)
+                        .frame(width: 20, height: 16) // titles line up whatever the symbol
                 }
                 Text(title)
                     .font(SaneTypography.section)

@@ -157,7 +157,7 @@ public struct SaneSettingsContainer<Tab: SaneSettingsTab, Detail: View>: View {
                                 Image(systemName: tab.icon)
                                     .font(.system(size: SaneTypography.bodySize, weight: .semibold))
                                     .foregroundStyle(selection.wrappedValue == tab ? .white : tab.iconColor)
-                                    .frame(width: 22)
+                                    .frame(width: 22, height: 18) // same row height for every symbol
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
