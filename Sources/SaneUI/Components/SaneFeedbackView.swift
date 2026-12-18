@@ -151,7 +151,8 @@ public struct SaneFeedbackView: View {
                         }
                     }
                     .padding(.horizontal, 20)
-                    .padding(.vertical, 6)
+                    .padding(.top, 6)
+                    .padding(.bottom, 16)
                 }
                 .overlay(alignment: .bottom) { Divider() } // scrolled rows end at a line, not in mid-air
 

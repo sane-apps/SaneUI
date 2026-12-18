@@ -1366,6 +1366,7 @@ public struct WelcomeGateView: View {
                     lines: ["Calm and focused.", "Does one thing well.", "No clutter."]
                 )
             }
+            .fixedSize(horizontal: false, vertical: true) // all three as tall as the tallest, no spare space
             .padding(.horizontal, goldenBase)
             .padding(.top, 4)
         }
@@ -2395,7 +2396,7 @@ private struct PromisePillarCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, minHeight: 188, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.vertical, 12)
         .padding(.horizontal, 12)
         .background(
