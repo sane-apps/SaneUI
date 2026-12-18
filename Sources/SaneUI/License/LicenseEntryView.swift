@@ -69,9 +69,13 @@ public struct LicenseEntryView<Service: LicenseSettingsServiceProtocol>: View {
                 entryContent
             }
         }
-        .padding(24)
+        .padding(28)
         .frame(width: 400)
         .fixedSize(horizontal: false, vertical: true)
+        .overlay(alignment: .topTrailing) {
+            if !showingSuccess { closeButton.padding(6) }
+        }
+        .background(SaneGradientBackground())
         .saneOnExitCommand { closeView() }
         .onAppear {
             prepareTextEntryActivation()
@@ -93,6 +97,18 @@ public struct LicenseEntryView<Service: LicenseSettingsServiceProtocol>: View {
                 }
             }
         }
+    }
+
+    private var closeButton: some View {
+        Button { closeView() } label: {
+            Image(systemName: "xmark.circle.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Close")
     }
 
     // MARK: - Success
@@ -117,19 +133,6 @@ public struct LicenseEntryView<Service: LicenseSettingsServiceProtocol>: View {
 
     private var setappContent: some View {
         Group {
-            HStack {
-                Spacer()
-                Button { closeView() } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Close")
-            }
-
             Text("Managed by Setapp")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
@@ -144,19 +147,6 @@ public struct LicenseEntryView<Service: LicenseSettingsServiceProtocol>: View {
 
     private var appStoreContent: some View {
         Group {
-            HStack {
-                Spacer()
-                Button { closeView() } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Close")
-            }
-
             Text("Buy Full Access")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
@@ -194,19 +184,6 @@ public struct LicenseEntryView<Service: LicenseSettingsServiceProtocol>: View {
 
     private var entryContent: some View {
         Group {
-            HStack {
-                Spacer()
-                Button { closeView() } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Close")
-            }
-
             Text(licenseService.alternateEntryLabel)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)

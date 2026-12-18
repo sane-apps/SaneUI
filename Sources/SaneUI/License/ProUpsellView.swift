@@ -111,11 +111,6 @@ public struct ProUpsellView<Feature: ProFeatureDescribing>: View {
 
     private var upsellContent: some View {
         VStack(spacing: 16) {
-            HStack {
-                Spacer()
-                dismissButton
-            }
-
             VStack(spacing: 8) {
                 Image(systemName: feature.featureIcon)
                     .font(.system(size: 36))
@@ -229,14 +224,17 @@ public struct ProUpsellView<Feature: ProFeatureDescribing>: View {
                 }
             }
         }
-        .padding(24)
+        .padding(28)
         .frame(width: 400)
         .fixedSize(horizontal: false, vertical: true)
+        .overlay(alignment: .topTrailing) { dismissButton.padding(6) }
+        .background(SaneGradientBackground())
     }
 
     private func proPoint(icon: String, text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: icon)
+                .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Color.saneAccent)
                 .frame(width: 20)
             Text(text)

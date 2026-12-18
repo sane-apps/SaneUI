@@ -35,6 +35,19 @@ import Testing
             #expect(narrow.height >= wide.height + 20)
         }
 
+        @Test("Upgrade and licence sheets keep the close button in the corner, not on its own empty row")
+        func licenceSheetsHaveNoEmptyHeaderRow() throws {
+            for file in ["ProUpsellView", "LicenseEntryView"] {
+                let source = try String(
+                    contentsOf: saneUIPackageRootURL().appendingPathComponent("Sources/SaneUI/License/\(file).swift"),
+                    encoding: .utf8
+                )
+                #expect(source.contains(".overlay(alignment: .topTrailing)"))
+                #expect(source.contains(".background(SaneGradientBackground())"))
+                #expect(source.components(separatedBy: "xmark.circle.fill").count == 2, "one close button in \(file)")
+            }
+        }
+
         @Test("Settings chrome avoids NavigationSplitView in native Settings hosts")
         func settingsChromeUsesDeterministicSidebarLayout() throws {
             let source = try String(

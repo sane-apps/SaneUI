@@ -656,7 +656,7 @@ public struct WelcomeGateView: View {
                         .animation(.easeInOut(duration: 0.3), value: currentPage)
                 }
             }
-            .padding(.horizontal, 60)
+            .padding(.horizontal, 40)
             .padding(.bottom, 16)
 
             bottomControls
@@ -2234,6 +2234,7 @@ public struct WelcomeGateView: View {
         HStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .semibold))
+                .frame(height: 17) // symbols differ in height; chips must not
             Text(text)
                 .font(.system(size: 14, weight: .semibold))
         }
