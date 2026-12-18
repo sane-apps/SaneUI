@@ -865,6 +865,7 @@ struct WelcomeGateFlowPolicyTests {
         #expect(source.contains("Text(\"More helpful SaneApps\")"))
         #expect(source.contains("Text(\"Open\")"))
         #expect(source.contains("\"SaneBarIcon\""))
+        #expect(!source.localizedCaseInsensitiveContains("menu bar clutter"), "That is the retired app; SaneBar hides feeds in Safari")
         #expect(source.contains("\"SaneClickIcon\""))
         #expect(source.contains("\"SaneClipIcon\""))
         #expect(source.contains("\"SaneHostsIcon\""))

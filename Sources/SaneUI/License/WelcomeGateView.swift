@@ -828,7 +828,9 @@ public struct WelcomeGateView: View {
                 capture tools if you need them.
                 """
         case "sanebar":
-            "Take control of your menu bar so your Mac stays clean and focused."
+            "Hide Shorts, Reels and endless feeds in Safari."
+        case "sanevideo":
+            "Record your screen or camera, edit the video, and share it."
         default:
             "A calm setup to get productive fast."
         }
@@ -851,8 +853,10 @@ public struct WelcomeGateView: View {
                 A short walkthrough: Basic, Pro, the Sane Promise, and the optional access behind capture and \
                 fast paste.
                 """
+        case "sanevideo":
+            "A short walkthrough of recording, editing, and privacy."
         default:
-            "This takes about a minute. Follow each step in order."
+            "Follow each step in order."
         }
     }
 
@@ -903,6 +907,14 @@ public struct WelcomeGateView: View {
     }
 
     private var coreLeadText: String {
+        switch appSlug {
+        case "sanevideo":
+            return "Record, trim, polish, and export, all on your Mac."
+        case "sanesales":
+            return "Connect once, then see every sale in one place."
+        default:
+            break
+        }
         if usesDirectTrialFlow {
             return "Set it up once, then let it work quietly in the background."
         }
@@ -1632,6 +1644,9 @@ public struct WelcomeGateView: View {
             let dayText = days == 1 ? "1 day" : "\(days) days"
             return "\(dayText) remain in your trial. No credit card required.\nA one-time purchase is required after the trial."
         }
+        if UserDefaults.standard.bool(forKey: "SANEAPPS_OPEN_SOURCE") {
+            return "Every feature is included."
+        }
         return "All features unlocked.\nI couldn't do this without you."
     }
 
@@ -1754,19 +1769,19 @@ public struct WelcomeGateView: View {
         switch appName.lowercased() {
         case "saneclick":
             [
-                companion("SaneBar", "Hide menu bar clutter fast", "https://sanebar.com?ref=saneclick-app"),
+                companion("SaneBar", "Hide Shorts, Reels and endless feeds", "https://sanebar.com?ref=saneclick-app"),
                 companion("SaneClip", "Save clipboard history privately", "https://saneclip.com?ref=saneclick-app"),
                 companion("SaneHosts", "Block ads and trackers across your Mac", "https://sanehosts.com?ref=saneclick-app")
             ]
         case "saneclip":
             [
-                companion("SaneBar", "Hide menu bar clutter fast", "https://sanebar.com?ref=saneclip-app"),
+                companion("SaneBar", "Hide Shorts, Reels and endless feeds", "https://sanebar.com?ref=saneclip-app"),
                 companion("SaneClick", "Add useful right-click actions", "https://saneclick.com?ref=saneclip-app"),
                 companion("SaneHosts", "Block ads and trackers across your Mac", "https://sanehosts.com?ref=saneclip-app")
             ]
         case "sanehosts":
             [
-                companion("SaneBar", "Hide menu bar clutter fast", "https://sanebar.com?ref=sanehosts-app"),
+                companion("SaneBar", "Hide Shorts, Reels and endless feeds", "https://sanebar.com?ref=sanehosts-app"),
                 companion("SaneClick", "Add useful right-click actions", "https://saneclick.com?ref=sanehosts-app"),
                 companion("SaneClip", "Save clipboard history privately", "https://saneclip.com?ref=sanehosts-app")
             ]
