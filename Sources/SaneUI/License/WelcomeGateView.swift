@@ -1079,7 +1079,7 @@ public struct WelcomeGateView: View {
                 .padding(.bottom, goldenBase * 1.4)
             }
         } else {
-            ScrollView(.vertical, showsIndicators: false) {
+            CentredPage {
                 VStack(spacing: goldenGap) {
                     VStack(spacing: goldenBase * 0.62) {
                         (Text("How ").foregroundStyle(.white) + Text(appName).foregroundStyle(saneAccentGradient) + Text(" Works").foregroundStyle(.white))
@@ -1125,7 +1125,7 @@ public struct WelcomeGateView: View {
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .top)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, goldenPad)
                 .padding(.top, goldenBase)
                 .padding(.bottom, goldenBase * 1.4)
@@ -1134,7 +1134,7 @@ public struct WelcomeGateView: View {
     }
 
     private var directTrialFeaturesPage: some View {
-        ScrollView(.vertical, showsIndicators: false) {
+        CentredPage {
             VStack(spacing: goldenGap) {
                 VStack(spacing: goldenBase * 0.62) {
                     (Text("Everything ").foregroundStyle(.white) + Text("Included").foregroundStyle(saneAccentGradient))
@@ -1159,7 +1159,7 @@ public struct WelcomeGateView: View {
                     compact: false
                 )
             }
-            .frame(maxWidth: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, goldenPad)
             .padding(.top, goldenBase)
             .padding(.bottom, goldenBase * 1.4)
@@ -2378,6 +2378,20 @@ public struct WelcomeGateView: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+        }
+        .ignoresSafeArea() // every layer runs up behind the title bar, so no seam shows under it
+    }
+}
+
+/// Centres a short page in the window, and scrolls it when it is taller than the window.
+private struct CentredPage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { window in
+            ScrollView(.vertical, showsIndicators: false) {
+                content.frame(minHeight: window.size.height)
+            }
         }
     }
 }
