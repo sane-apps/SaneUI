@@ -51,6 +51,13 @@ enum WelcomeGateCopy {
         "See how \(appName) works, what's included,\nand what stays on your device."
     }
 
+    /// The Setapp library tells Setapp that the app is being used, so that edition cannot claim it sends nothing.
+    static func usageReportingLine(channel: SaneDistributionChannel) -> String {
+        channel == .setapp
+            ? "Setapp is told that the app is being used, not what you do with it."
+            : "No usage counts or analytics are sent."
+    }
+
     /// Final-page title once access is unlocked. Setapp access is a membership, not a purchase.
     static func activatedTitle(
         channel: SaneDistributionChannel,
@@ -620,7 +627,7 @@ public struct WelcomeGateView: View {
             bullets: [
                 ("video.slash.fill", "No screen recording or screenshots."),
                 ("doc.text.magnifyingglass", "Your files, scripts, clipboard, and other personal content are not captured."),
-                ("hand.raised.fill", "No usage counts or analytics are sent.")
+                ("hand.raised.fill", WelcomeGateCopy.usageReportingLine(channel: licenseService.distributionChannel))
             ],
             grantedMessage: "Your personal content stays on your device. No extra access is required here."
         )

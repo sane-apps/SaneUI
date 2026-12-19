@@ -783,6 +783,15 @@ struct WelcomeGateFlowPolicyTests {
         #expect(source.contains(".accessibilityAddTraits(.isButton)"))
     }
 
+    @Test("Setapp editions never claim that no usage is reported")
+    func setappWelcomeSaysWhatSetappIsTold() {
+        #expect(WelcomeGateCopy.usageReportingLine(channel: .setapp)
+            == "Setapp is told that the app is being used, not what you do with it.")
+        for channel in [SaneDistributionChannel.direct, .appStore] {
+            #expect(WelcomeGateCopy.usageReportingLine(channel: channel) == "No usage counts or analytics are sent.")
+        }
+    }
+
     @Test("Default onboarding privacy copy matches the telemetry boundary")
     func defaultOnboardingPrivacyCopyMatchesTelemetryBoundary() throws {
         let source = try String(
