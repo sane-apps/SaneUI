@@ -89,7 +89,9 @@ import Vision
             let service = Self.directService("SaneHosts")
             #expect(service.distributionChannel == .direct)
             let walkthrough = await Self.renderedText(app: "SaneHosts", service: service, page: 1).joined(separator: "\n")
-            #expect(walkthrough.contains("what your trial includes"), "direct page 1 read: \(walkthrough)")
+            // Most direct apps are free, so page 1 says what is included and never promises a trial.
+            #expect(walkthrough.lowercased().contains("what's included"), "direct page 1 read: \(walkthrough)")
+            #expect(!walkthrough.lowercased().contains("trial"), "direct page 1 read: \(walkthrough)")
             let promise = await Self.renderedText(app: "SaneHosts", service: service, page: 4).joined(separator: "\n")
             #expect(promise.contains("Pay once, yours forever"), "direct page 4 read: \(promise)")
             #expect(promise.contains("No subscriptions"), "direct page 4 read: \(promise)")

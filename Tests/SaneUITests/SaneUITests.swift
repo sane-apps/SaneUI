@@ -739,6 +739,29 @@ struct WelcomeGateFlowPolicyTests {
         ).contains("SaneHosts stops until you buy once"))
     }
 
+    @Test("Only SaneClip keeps saving through the end of a trial session")
+    func clipTrialAndPasteModes() throws {
+        func message(_ app: String, days: Int?) -> String {
+            WelcomeGateDirectTrialCopy.message(isLicensed: false, isTrialActive: days != nil,
+                                               hasExpiredTrial: false, daysRemaining: days, appName: app)
+        }
+        for app in ["SaneHosts", "SaneClick", "SaneVideo", "SaneSales", "SaneSync", "Other"] {
+            #expect(message(app, days: nil) == "Every feature is included. After 14 days \(app) stops until you buy once.")
+            #expect(message(app, days: 1) == "1 day remaining. After that, \(app) stops until you buy once.")
+            #expect(message(app, days: 7) == "7 days remaining. After that, \(app) stops until you buy once.")
+        }
+        for days in [nil, 1, 7] {
+            let copy = message("SaneClip", days: days)
+            #expect(copy.contains("SaneClip keeps saving until you quit"))
+            #expect(copy.contains("buy once to open it again"))
+            #expect(copy.contains("14 days"))
+        }
+        let source = try String(contentsOf: saneUIPackageRootURL()
+            .appendingPathComponent("Sources/SaneUI/License/WelcomeGateView.swift"), encoding: .utf8)
+        #expect(!source.contains("Original keeps formatting"))
+        #expect(source.components(separatedBy: "Standard pastes the saved clip.").count == 3)
+    }
+
     @Test("Direct onboarding branches around the tier chooser")
     func directOnboardingUsesNeutralSummaryInsteadOfTierChooser() throws {
         let source = try String(

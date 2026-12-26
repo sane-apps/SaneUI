@@ -112,6 +112,10 @@ enum WelcomeGateDirectTrialCopy {
         if isLicensed, !isTrialActive {
             return "All features are unlocked. Thanks for supporting independent software."
         }
+        if appName == "SaneClip" {
+            let remaining = isTrialActive ? daysRemaining.map { $0 == 1 ? "1 day remaining. " : "\($0) days remaining. " } ?? "" : ""
+            return remaining + "After 14 days, SaneClip keeps saving until you quit. Then buy once to open it again."
+        }
         if isTrialActive, let daysRemaining {
             let dayText = daysRemaining == 1 ? "1 day" : "\(daysRemaining) days"
             return "\(dayText) remaining. After that, \(appName) stops until you buy once."
@@ -1107,7 +1111,7 @@ public struct WelcomeGateView: View {
                                 Text("Default paste modes")
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(.white)
-                                Text("Original keeps formatting. Plain strips formatting. Smart auto-cleans URLs and code pastes.")
+                                Text("Standard pastes the saved clip. Plain strips formatting. Smart auto-cleans URLs and code pastes.")
                                     .font(.system(size: 14))
                                     .foregroundStyle(.white)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -1210,7 +1214,7 @@ public struct WelcomeGateView: View {
                             Text("Paste modes")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(.white)
-                            Text("Original keeps formatting. Plain strips formatting. Smart auto-cleans URLs and code pastes.")
+                            Text("Standard pastes the saved clip. Plain strips formatting. Smart auto-cleans URLs and code pastes.")
                                 .font(.system(size: 14))
                                 .foregroundStyle(.white)
                                 .fixedSize(horizontal: false, vertical: true)
