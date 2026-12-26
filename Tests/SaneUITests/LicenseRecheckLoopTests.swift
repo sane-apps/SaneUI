@@ -6,6 +6,7 @@ import Testing
 private final class RecheckKeychain: KeychainServiceProtocol, @unchecked Sendable {
     private var strings: [String: String] = [:]
     private var bools: [String: Bool] = [:]
+    var failReads = false
 
     func bool(forKey key: String) throws -> Bool? {
         bools[key]
@@ -16,7 +17,8 @@ private final class RecheckKeychain: KeychainServiceProtocol, @unchecked Sendabl
     }
 
     func string(forKey key: String) throws -> String? {
-        strings[key]
+        if failReads { throw CocoaError(.fileReadNoPermission) }
+        return strings[key]
     }
 
     func set(_ value: String, forKey key: String) throws {
@@ -123,6 +125,34 @@ private final class StubLicenseServer: URLProtocol, @unchecked Sendable {
 @Suite("License Service — background recheck of a stored key", .serialized)
 @MainActor
 struct LicenseRecheckLoopTests {
+    @Test("An unreadable credential is distinct from a missing one, including during grace", arguments: [1, 60])
+    func unreadableCredential(days: Int) throws {
+        let name = "saneui-read-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: "sane.license.unlocked")
+        let date = Date().addingTimeInterval(-Double(days) * 86400)
+        defaults.set(ISO8601DateFormatter().string(from: date), forKey: "sane.license.unlocked_at")
+        let keychain = RecheckKeychain()
+        let service = LicenseService(
+            appName: "SaneHosts",
+            purchaseBackend: .direct(checkoutURL: URL(string: "https://example.com/buy")!),
+            keychain: keychain, userDefaults: defaults
+        )
+        keychain.failReads = true
+        check(service)
+        #expect(service.credentialUnreadable)
+        #expect(service.isLicensed == (days == 1))
+        keychain.failReads = false
+        check(service)
+        #expect(!service.credentialUnreadable)
+        #expect(service.isLicensed == (days == 1))
+        keychain.failReads = true
+        check(service)
+        service.deactivate()
+        #expect(!service.credentialUnreadable)
+    }
+
     private func makeService(storedKey: String) throws -> (LicenseService, RecheckKeychain) {
         // Debug builds auto-grant a licence unless this is set; `swift test` runs Debug.
         setenv("SANEAPPS_FORCE_LICENSE_CHECK", "1", 1)

@@ -153,6 +153,8 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
     public private(set) var isValidating: Bool = false
     public private(set) var isPurchasing: Bool = false
     public private(set) var hasCompletedPurchaseStateRefresh: Bool = false
+    /// A read error cannot establish that the customer has no stored license.
+    public private(set) var credentialUnreadable = false
     public private(set) var proTrialStartedAt: Date?
     private var proTrialLastSeenAt: Date?
     public var validationError: String?
@@ -526,6 +528,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
 
     /// Check cached purchase on launch. Call from `applicationDidFinishLaunching` or app init.
     public func checkCachedLicense() {
+        credentialUnreadable = false
         let environment = ProcessInfo.processInfo.environment
         let arguments = ProcessInfo.processInfo.arguments
         isForceFreeMode = false
@@ -596,6 +599,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
         do {
             storedKey = try keychain.string(forKey: Keys.licenseKey)
         } catch {
+            credentialUnreadable = true
             if applyStickyUnlockIfValid() {
                 debugLog("sticky unlock from defaults after keychain error")
                 return
@@ -1004,6 +1008,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
                 }
                 try keychain.set(ISO8601DateFormatter().string(from: Date()), forKey: Keys.lastValidation)
                 Self.forgetRecheckState(forKey: trimmed)
+                credentialUnreadable = false
                 isLicensed = true
                 persistStickyUnlock(email: licenseEmail)
                 validationError = nil
@@ -1022,6 +1027,7 @@ public final class LicenseService: LicenseSettingsServiceProtocol {
 
     /// Remove stored license and lock the app.
     public func deactivate() {
+        credentialUnreadable = false
         if usesAppStorePurchase {
             purchaseError = "App Store purchases are managed by Apple. Use Restore Purchases if needed."
             return
