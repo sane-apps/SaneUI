@@ -294,6 +294,11 @@
                 return
             }
 
+            if !SaneAboutViewPolicy.showsExternalLinks() {
+                openURL(SaneDiagnosticReport.supportEmailURL(subject: "\(appName) problem"))
+                return
+            }
+
             // Never fall back to supportAction. Bug reports go to Issues.
             openURL(SaneAboutViewPolicy.issuesURL(githubRepo: githubRepo))
         }
@@ -331,14 +336,16 @@
                         VStack(alignment: .leading, spacing: 16) {
                             ForEach(licenses) { license in
                                 CompactSection(license.name, icon: "doc.text", iconColor: .cyan) {
-                                    CompactRow(labels.licenseSourceLabel) {
-                                        Button(labels.openSourceButtonTitle) {
-                                            openURL(URL(string: license.url))
+                                    if SaneAboutViewPolicy.showsExternalLinks() {
+                                        CompactRow(labels.licenseSourceLabel) {
+                                            Button(labels.openSourceButtonTitle) {
+                                                openURL(URL(string: license.url))
+                                            }
+                                            .buttonStyle(SaneActionButtonStyle())
+                                            .controlSize(.small)
                                         }
-                                        .buttonStyle(SaneActionButtonStyle())
-                                        .controlSize(.small)
+                                        CompactDivider()
                                     }
-                                    CompactDivider()
                                     Text(license.text)
                                         .font(.system(size: 14, design: .monospaced))
                                         .foregroundStyle(.white)
