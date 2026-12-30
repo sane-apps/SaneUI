@@ -24,7 +24,7 @@ enum SaneFeedbackCopy {
 
     static func privacyLine(channel: SaneDistributionChannel) -> String {
         guard reportsByEmail(channel: channel) else { return privacyLine }
-        return "Nothing is sent until you send the email. It goes only to \(supportEmail)."
+        return "Your report is not sent until you send the email. It goes only to \(supportEmail)."
     }
 
     static func mediaInstruction(channel: SaneDistributionChannel) -> String {
